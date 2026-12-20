@@ -57,6 +57,7 @@ export default function SharedBudgetDetailPage() {
       ? originalAmount
       : fromBase(base);
   const t = useTranslations("sharedBudgetDetail");
+  const tCommonErrors = useTranslations("common.errors");
   const tMembers = useTranslations("sharedBudgetDetail.members");
   const tExpenses = useTranslations("sharedBudgetDetail.expenses");
   const { language } = useLanguage();
@@ -186,6 +187,10 @@ export default function SharedBudgetDetailPage() {
     }
     if (isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
       setFormError(t("errors.invalidAmount"));
+      return;
+    }
+    if (!ready) {
+      setFormError(tCommonErrors("rateNotReady"));
       return;
     }
     setFormLoading(true);

@@ -19,6 +19,7 @@ interface Props {
 
 export default function SharedBudgetModal({ userId, budget, onClose, onSuccess }: Props) {
   const t = useTranslations("sharedBudgetModal");
+  const tCommonErrors = useTranslations("common.errors");
   const tPeriod = useTranslations("common.period");
   const { profile } = useUserProfile();
   const [period, setPeriod] = useState<BudgetPeriod>(budget?.period || "monthly");
@@ -58,6 +59,11 @@ export default function SharedBudgetModal({ userId, budget, onClose, onSuccess }
     }
     if (isNaN(parseFloat(limit)) || parseFloat(limit) <= 0) {
       setError(t("errors.invalidAmount"));
+      return;
+    }
+
+    if (!ready) {
+      setError(tCommonErrors("rateNotReady"));
       return;
     }
 
@@ -156,7 +162,7 @@ export default function SharedBudgetModal({ userId, budget, onClose, onSuccess }
 
           <button
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={loading || !ready}
             className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 dark:text-white font-medium py-3 rounded-xl transition-colors"
           >
             {loading ? "..." : isEditing ? t("save") : t("create")}

@@ -18,6 +18,14 @@ export interface Transaction {
   originalCurrency?: string;
 }
 
+// Limite propre à un mois donné (clé "AAAA_MM"), qui remplace la limite par défaut du
+// budget pour ce mois uniquement.
+export interface BudgetMonthLimit {
+  limit: number;
+  originalAmount?: number;
+  originalCurrency?: string;
+}
+
 export interface Budget {
   id: string;
   category: string;
@@ -26,6 +34,7 @@ export interface Budget {
   createdAt: Date;
   originalAmount?: number;
   originalCurrency?: string;
+  monthlyLimits?: Record<string, BudgetMonthLimit>;
 }
 
 export interface Recurrence {

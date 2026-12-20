@@ -63,7 +63,8 @@ export default function SavingsPage() {
 };
 
   const handleAddAmount = async (goalId: string) => {
-  if (!user || !addAmount) return;
+  // Taux de change non chargé : toBase() refuserait de convertir (voir useCurrency).
+  if (!user || !addAmount || !ready) return;
   const amount = parseFloat(addAmount);
   if (isNaN(amount) || amount <= 0) return;
   try {

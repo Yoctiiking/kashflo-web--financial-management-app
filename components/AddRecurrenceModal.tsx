@@ -18,9 +18,10 @@ interface Props {
 
 export default function AddRecurrenceModal({ groupId, onClose, onSuccess }: Props) {
   const t = useTranslations("addRecurrenceModal");
+  const tCommonErrors = useTranslations("common.errors");
   const tFrequency = useTranslations("common.frequency");
   const { profile } = useUserProfile();
-  const { symbol, toBase, currency } = useCurrency();
+  const { symbol, toBase, currency, ready } = useCurrency();
   const [step, setStep] = useState<1 | 2>(1);
   const [type, setType] = useState<TransactionType>("expense");
   const [amount, setAmount] = useState("");
@@ -64,6 +65,11 @@ export default function AddRecurrenceModal({ groupId, onClose, onSuccess }: Prop
         setError(t("errors.customDaysInvalid"));
         return;
       }
+    }
+
+    if (!ready) {
+      setError(tCommonErrors("rateNotReady"));
+      return;
     }
 
     setLoading(true);
@@ -238,7 +244,7 @@ export default function AddRecurrenceModal({ groupId, onClose, onSuccess }: Prop
                 </button>
                 <button
                   onClick={handleSubmit}
-                  disabled={loading}
+                  disabled={loading || !ready}
                   className="flex-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 dark:text-white font-medium py-3 rounded-xl transition-colors"
                 >
                   {loading ? t("creating") : t("create")}

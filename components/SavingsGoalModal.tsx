@@ -16,6 +16,7 @@ interface Props {
 
 export default function SavingsGoalModal({ groupId, goal, onClose, onSuccess }: Props) {
   const t = useTranslations("savingsGoalModal");
+  const tCommonErrors = useTranslations("common.errors");
   const { symbol, currency, toBase, fromBase, ready } = useCurrency();
 
   // Montant à pré-remplir : la valeur d'origine telle que saisie si la devise active
@@ -55,6 +56,11 @@ export default function SavingsGoalModal({ groupId, goal, onClose, onSuccess }: 
     }
     if (isNaN(parseFloat(targetAmount)) || parseFloat(targetAmount) <= 0) {
       setError(t("errors.invalidAmount"));
+      return;
+    }
+
+    if (!ready) {
+      setError(tCommonErrors("rateNotReady"));
       return;
     }
 
@@ -167,7 +173,7 @@ export default function SavingsGoalModal({ groupId, goal, onClose, onSuccess }: 
 
           <button
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={loading || !ready}
             className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 dark:text-white font-medium py-3 rounded-xl transition-colors"
           >
             {loading ? "..." : isEditing ? t("save") : t("create")}

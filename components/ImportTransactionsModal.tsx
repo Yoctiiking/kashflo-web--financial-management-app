@@ -144,9 +144,10 @@ const TYPE_MODE_OPTIONS: { mode: TypeMode; labelKey: string }[] = [
 
 export default function ImportTransactionsModal({ userId, onClose, onSuccess }: Props) {
   const t = useTranslations("importModal");
+  const tCommonErrors = useTranslations("common.errors");
   const { user } = useAuth();
   const { language } = useLanguage();
-  const { toBase, fromBase, formatCurrency, currency } = useCurrency();
+  const { toBase, fromBase, formatCurrency, currency, ready } = useCurrency();
   const { profile } = useUserProfile();
 
   const expenseCategories = profile?.expenseCategories ?? DEFAULT_EXPENSE_CATEGORIES;
@@ -374,6 +375,12 @@ export default function ImportTransactionsModal({ userId, onClose, onSuccess }: 
   });
 
   const buildRows = async () => {
+    // toBase() refuse de convertir tant que le taux n'est pas chargé : sans ce garde-fou,
+    // les montants importés seraient enregistrés non convertis.
+    if (!ready) {
+      setError(tCommonErrors("rateNotReady"));
+      return;
+    }
     if (!canProceedMapping) {
       setError(missingOnlyDateFormat ? t("mapping.errors.dateFormatRequired") : t("mapping.errors.required"));
       return;
@@ -478,7 +485,7 @@ export default function ImportTransactionsModal({ userId, onClose, onSuccess }: 
   const checkedCount = useMemo(() => rows.filter((r) => !r.hardInvalid && r.checked).length, [rows]);
 
   const handleImport = async () => {
-    if (!user || checkedCount === 0) return;
+    if (!user || checkedCount === 0 || !ready) return;
     setImporting(true);
     setError("");
 
@@ -849,7 +856,7 @@ export default function ImportTransactionsModal({ userId, onClose, onSuccess }: 
                 </button>
                 <button
                   onClick={handleImport}
-                  disabled={checkedCount === 0 || importing}
+                  disabled={checkedCount === 0 || importing || !ready}
                   className="flex-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 dark:text-white font-medium py-3 rounded-xl transition-colors"
                 >
                   {importing ? t("preview.importing") : t("preview.import", { count: checkedCount })}

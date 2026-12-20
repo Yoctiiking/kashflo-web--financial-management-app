@@ -24,6 +24,9 @@
       "monthly": "Monthly",
       "yearly": "Yearly",
       "custom": "Custom"
+    },
+    "errors": {
+      "rateNotReady": "Exchange rate unavailable. Check your connection and try again in a moment."
     }
   },
   "auth": {
@@ -196,6 +199,19 @@
         "popupClosed": "Confirmation window closed before completion.",
         "generic": "Error deleting account"
       }
+    },
+    "repairAmounts": {
+      "title": "Check amounts",
+      "description": "If a total looks unusually high while the transactions show the right amounts, this tool finds badly converted amounts and fixes them. Nothing is changed without your approval.",
+      "scanButton": "Check my amounts",
+      "scanning": "Checking…",
+      "none": "Everything is consistent: no amount to fix.",
+      "found": "{count, plural, one {# amount looks badly converted.} other {# amounts look badly converted.}}",
+      "detail": "Transactions: {transactions} · Budgets: {budgets} · Recurrences: {recurrences}",
+      "fixButton": "Fix",
+      "fixing": "Fixing…",
+      "success": "{count, plural, one {# amount fixed.} other {# amounts fixed.}} Totals are up to date.",
+      "error": "The operation failed. Check your connection and try again."
     }
   },
   "lockScreen": {
@@ -398,8 +414,14 @@
       "required": "All fields are required",
       "invalidAmount": "The amount must be a positive number",
       "updateFailed": "Error updating the budget",
-      "createFailed": "Error creating the budget"
-    }
+      "createFailed": "Error creating the budget",
+      "duplicate": "A budget already exists for this category. Edit it instead of creating a second one."
+    },
+    "scopeLabel": "The limit applies to",
+    "scopeAll": "All months",
+    "scopeMonth": "This month only ({month})",
+    "scopeAllHint": "Changes the default limit, used for every month without its own limit.",
+    "scopeMonthHint": "Only this month changes; other months keep their current limit."
   },
   "stats": {
     "title": "Statistics",

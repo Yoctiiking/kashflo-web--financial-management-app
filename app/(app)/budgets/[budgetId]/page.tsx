@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { Suspense, useEffect, useState, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/providers/AuthProvider";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getBudgets, getMonthTransactions, deleteTransaction } from "@/lib/firebase/firestore";
 import { Budget, Transaction } from "@/types";
-import { getBudgetSpent, getBudgetTransactions } from "@/lib/utils/budgetUtils";
 import { useCurrency } from "@/lib/hooks/useCurrency";
 import CurrencyValue from "@/components/CurrencyValue";
+import { getBudgetLimitForMonth } from "@/lib/utils/budgetLimit";
 import { format } from "date-fns";
 import { getDateFnsLocale } from "@/lib/utils/months";
 import { useLanguage } from "@/lib/providers/LanguageProvider";
@@ -17,9 +17,19 @@ import BudgetModal from "@/components/BudgetModal";
 import AddTransactionModal from "@/components/AddTransactionModal";
 import { Pencil, X, AlertTriangle } from "lucide-react";
 
-export default function BudgetDetailPage() {
+function BudgetDetailPageContent() {
   const { user } = useAuth();
   const { budgetId } = useParams<{ budgetId: string }>();
+  const searchParams = useSearchParams();
+  const now = new Date();
+  // ?year=&month= — transmis par la page Budgets pour que le détail porte sur le mois
+  // qui y était affiché (et non toujours sur le mois réel actuel). Retombe sur le mois
+  // réel si absent ou invalide.
+  const yearParam = parseInt(searchParams.get("year") ?? "", 10);
+  const monthParam = parseInt(searchParams.get("month") ?? "", 10);
+  const year = !isNaN(yearParam) ? yearParam : now.getFullYear();
+  const month = !isNaN(monthParam) && monthParam >= 0 && monthParam <= 11 ? monthParam : now.getMonth();
+  const isCurrentMonthView = year === now.getFullYear() && month === now.getMonth();
   const [budget, setBudget] = useState<Budget | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,7 +55,7 @@ export default function BudgetDetailPage() {
     try {
       const [budgets, monthTx] = await Promise.all([
         getBudgets(user.uid),
-        getMonthTransactions(user.uid)
+        getMonthTransactions(user.uid, year, month)
       ]);
       setBudget(budgets.find(b => b.id === budgetId) ?? null);
       setTransactions(monthTx);
@@ -54,7 +64,7 @@ export default function BudgetDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, budgetId]);
+  }, [user, budgetId, year, month]);
 
   useEffect(() => {
     loadData();
@@ -64,8 +74,10 @@ export default function BudgetDetailPage() {
     setVisibleCount(10);
   }, [search]);
 
+  // Somme sur tout le mois affiché, quelle que soit la période du budget — même règle que
+  // le dashboard et la page Budgets, pour que les trois affichent le même "dépensé".
   const budgetTransactions = useMemo(
-    () => (budget ? getBudgetTransactions(transactions, budget) : []),
+    () => (budget ? transactions.filter(tx => tx.type === "expense" && tx.category === budget.category) : []),
     [transactions, budget]
   );
 
@@ -92,10 +104,15 @@ export default function BudgetDetailPage() {
     }
   };
 
-  const spent = budget ? getBudgetSpent(transactions, budget) : 0;
-  const percentage = budget ? Math.min((spent / budget.limit) * 100, 100) : 0;
-  const isOver = budget ? spent > budget.limit : false;
-  const remaining = budget ? budget.limit - spent : 0;
+  const spent = budgetTransactions.reduce((sum, tx) => sum + tx.amount, 0);
+  const monthLimit = budget ? getBudgetLimitForMonth(budget, year, month) : null;
+  const percentage = monthLimit ? Math.min((spent / monthLimit.limit) * 100, 100) : 0;
+  const isOver = monthLimit ? spent > monthLimit.limit : false;
+  const remaining = monthLimit ? monthLimit.limit - spent : 0;
+
+  // Pour un mois passé, "+ Ajouter" pré-remplit le dernier jour de ce mois : avec la date
+  // du jour, la transaction créée tomberait hors du mois affiché et semblerait perdue.
+  const lastDayOfMonth = `${year}-${String(month + 1).padStart(2, "0")}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, "0")}`;
 
   if (loading) {
     return (
@@ -119,7 +136,10 @@ export default function BudgetDetailPage() {
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{budget.category}</h2>
-          <p className="text-gray-600 dark:text-gray-400 mt-1 text-sm">{periodLabel[budget.period]}</p>
+          <p className="text-gray-600 dark:text-gray-400 mt-1 text-sm">
+            <span className="capitalize">{format(new Date(year, month), "MMMM yyyy", { locale: dateLocale })}</span>
+            {" · "}{periodLabel[budget.period]}
+          </p>
         </div>
         <button
           onClick={() => setShowEditBudget(true)}
@@ -137,7 +157,7 @@ export default function BudgetDetailPage() {
             <CurrencyValue amount={spent} ready={ready} formatCurrency={formatCurrency} />
             <span className="truncate">{t("spent")}</span>
           </span>
-          <CurrencyValue amount={budget.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, budget.originalAmount, budget.originalCurrency)} className="text-gray-600 dark:text-gray-400 shrink-0" />
+          <CurrencyValue amount={monthLimit!.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, monthLimit!.originalAmount, monthLimit!.originalCurrency)} className="text-gray-600 dark:text-gray-400 shrink-0" />
         </div>
         <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-3 mb-2">
           <div
@@ -224,6 +244,7 @@ export default function BudgetDetailPage() {
         <BudgetModal
           groupId={user!.uid}
           budget={budget}
+          month={{ year, month }}
           onClose={() => setShowEditBudget(false)}
           onSuccess={loadData}
         />
@@ -233,6 +254,7 @@ export default function BudgetDetailPage() {
         <AddTransactionModal
           groupId={user.uid}
           defaultCategory={budget.category}
+          defaultDate={isCurrentMonthView ? undefined : lastDayOfMonth}
           onClose={() => setShowAddTransaction(false)}
           onSuccess={loadData}
         />
@@ -247,5 +269,20 @@ export default function BudgetDetailPage() {
         />
       )}
     </div>
+  );
+}
+
+// useSearchParams() impose une frontière Suspense pour que la page reste rendable statiquement.
+export default function BudgetDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center h-full">
+          <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <BudgetDetailPageContent />
+    </Suspense>
   );
 }

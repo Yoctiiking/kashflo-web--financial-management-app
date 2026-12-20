@@ -11,41 +11,51 @@ interface RatesDoc {
 
 async function getRatesFromFirestore(): Promise<Record<string, number>> {
   const ref = doc(db, "system", "exchangeRates");
-  const snap = await getDoc(ref);
 
-  if (snap.exists()) {
-    const data = snap.data() as RatesDoc;
-    const isExpired = Date.now() - data.updatedAt > CACHE_DURATION_MS;
-    if (!isExpired) {
-      return data.rates;
-    }
+  let cached: RatesDoc | null = null;
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) cached = snap.data() as RatesDoc;
+  } catch (err) {
+    console.error("Lecture du cache des taux impossible:", err);
+  }
+
+  if (cached && Date.now() - cached.updatedAt <= CACHE_DURATION_MS) {
+    return cached.rates;
   }
 
   // Taux absents ou expirés — on rafraîchit depuis l'API
-  const response = await fetch(`https://open.er-api.com/v6/latest/${BASE_CURRENCY}`);
-  const apiData = await response.json();
+  try {
+    const response = await fetch(`https://open.er-api.com/v6/latest/${BASE_CURRENCY}`);
+    const apiData = await response.json();
 
-  if (apiData.result !== "success") {
-    // Si l'API échoue mais qu'on a un cache périmé, on le garde plutôt que de planter
-    if (snap.exists()) {
-      return (snap.data() as RatesDoc).rates;
+    if (apiData.result === "success") {
+      // L'écriture du cache est un bonus : si elle échoue (règles Firestore, réseau),
+      // les taux fraîchement récupérés restent valides pour cet appel.
+      try {
+        const newDoc: RatesDoc = { rates: apiData.rates, updatedAt: Date.now() };
+        await setDoc(ref, newDoc);
+      } catch (err) {
+        console.error("Écriture du cache des taux impossible:", err);
+      }
+      return apiData.rates;
     }
-    throw new Error("Impossible de récupérer les taux de change");
+  } catch (err) {
+    console.error("Récupération des taux de change impossible:", err);
   }
 
-  const newDoc: RatesDoc = {
-    rates: apiData.rates,
-    updatedAt: Date.now()
-  };
-  await setDoc(ref, newDoc);
+  // API injoignable : un cache périmé vaut mieux que pas de taux
+  if (cached) return cached.rates;
 
-  return apiData.rates;
+  throw new Error("Impossible de récupérer les taux de change");
 }
 
+// Lève une erreur plutôt que de renvoyer `amount` tel quel quand le taux est inconnu :
+// un repli silencieux sur 1 ferait enregistrer des montants non convertis en base CAD.
 export async function convertFromBase(amount: number, to: string): Promise<number> {
   if (to === BASE_CURRENCY) return amount;
   const rates = await getRatesFromFirestore();
   const rate = rates[to];
-  if (!rate) return amount; // fallback silencieux si devise inconnue
+  if (!rate) throw new Error(`Taux de change introuvable pour ${to}`);
   return amount * rate;
 }

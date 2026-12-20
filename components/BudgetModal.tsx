@@ -2,24 +2,34 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { addBudget, updateBudget } from "@/lib/firebase/firestore";
+import { addBudget, updateBudget, getBudgets } from "@/lib/firebase/firestore";
 import { Budget, BudgetPeriod } from "@/types";
 import { DEFAULT_EXPENSE_CATEGORIES } from "@/lib/categories";
 import { useCurrency } from "@/lib/hooks/useCurrency";
 import { useUserProfile } from "@/lib/providers/UserProfileProvider";
 import CategorySelect from "@/components/CategorySelect";
+import { getBudgetLimitForMonth, hasMonthLimit, monthLimitKey } from "@/lib/utils/budgetLimit";
+import { getDateFnsLocale } from "@/lib/utils/months";
+import { useLanguage } from "@/lib/providers/LanguageProvider";
+import { format } from "date-fns";
 import { X } from "lucide-react";
 
 interface Props {
   groupId: string;
   budget?: Budget; // si fourni, mode édition
+  // Mois consulté lors de l'ouverture (month = index JS, 0 = janvier). S'il est fourni en
+  // édition, on peut choisir de ne modifier la limite que pour ce mois.
+  month?: { year: number; month: number };
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export default function BudgetModal({ groupId, budget, onClose, onSuccess }: Props) {
+type LimitScope = "all" | "month";
+
+export default function BudgetModal({ groupId, budget, month, onClose, onSuccess }: Props) {
   const { profile } = useUserProfile();
   const t = useTranslations("budgetModal");
+  const tCommonErrors = useTranslations("common.errors");
   const tPeriod = useTranslations("common.period");
   const [period, setPeriod] = useState<BudgetPeriod>(budget?.period || "monthly");
   const [loading, setLoading] = useState(false);
@@ -35,18 +45,34 @@ export default function BudgetModal({ groupId, budget, onClose, onSuccess }: Pro
       ? originalAmount
       : fromBase(base);
 
-  const [limit, setLimit] = useState(
-    budget && ready ? prefillAmount(budget.limit, budget.originalAmount, budget.originalCurrency).toFixed(2) : ""
+  const { language } = useLanguage();
+  const isEditing = !!budget;
+  const canScopeToMonth = isEditing && !!month;
+  // Si le mois consulté a déjà sa propre limite, c'est celle qu'on voit et qu'on modifie.
+  const [scope, setScope] = useState<LimitScope>(
+    budget && month && hasMonthLimit(budget, month.year, month.month) ? "month" : "all"
   );
+
+  // Limite affichée dans le champ selon la portée : celle du mois consulté, ou la limite
+  // par défaut du budget (celle des mois sans limite propre).
+  const limitSource = (sc: LimitScope) =>
+    budget && month && sc === "month"
+      ? getBudgetLimitForMonth(budget, month.year, month.month)
+      : budget && { limit: budget.limit, originalAmount: budget.originalAmount, originalCurrency: budget.originalCurrency };
+
+  const prefillFor = (sc: LimitScope) => {
+    const src = limitSource(sc);
+    return src ? prefillAmount(src.limit, src.originalAmount, src.originalCurrency).toFixed(2) : "";
+  };
+
+  const [limit, setLimit] = useState(ready ? prefillFor(scope) : "");
 
   useEffect(() => {
     if (budget && ready) {
-      setLimit(prefillAmount(budget.limit, budget.originalAmount, budget.originalCurrency).toFixed(2));
+      setLimit(prefillFor(scope));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, budget, fromBase, currency]);
-
-  const isEditing = !!budget;
+  }, [ready, budget, fromBase, currency, scope]);
 
   const handleSubmit = async () => {
     if (!category || !limit) {
@@ -58,11 +84,38 @@ export default function BudgetModal({ groupId, budget, onClose, onSuccess }: Pro
       return;
     }
 
+    if (!ready) {
+      setError(tCommonErrors("rateNotReady"));
+      return;
+    }
+
     setLoading(true);
     setError("");
 
     try {
-      if (isEditing) {
+      // Un seul budget par catégorie : deux budgets sur la même catégorie s'affichent en
+      // double avec le même "dépensé". À l'édition, on ne vérifie que si la catégorie
+      // change, pour ne pas empêcher de corriger un doublon déjà existant.
+      if (!isEditing || category !== budget.category) {
+        const existing = await getBudgets(groupId);
+        if (existing.some(b => b.category === category && b.id !== budget?.id)) {
+          setError(t("errors.duplicate"));
+          return;
+        }
+      }
+
+      if (isEditing && month && scope === "month") {
+        // Limite propre à ce mois : la limite par défaut du budget reste inchangée.
+        await updateBudget(groupId, budget.id, {
+          category,
+          limit: budget.limit,
+          period,
+          monthOverride: {
+            key: monthLimitKey(month.year, month.month),
+            value: { limit: toBase(parseFloat(limit)), originalAmount: parseFloat(limit), originalCurrency: currency }
+          }
+        });
+      } else if (isEditing) {
         const currentPrefill = prefillAmount(budget.limit, budget.originalAmount, budget.originalCurrency);
         const amountChanged = parseFloat(limit) !== parseFloat(currentPrefill.toFixed(2));
 
@@ -70,7 +123,12 @@ export default function BudgetModal({ groupId, budget, onClose, onSuccess }: Pro
           category,
           limit: toBase(parseFloat(limit)),
           period,
-          ...(amountChanged && { originalAmount: parseFloat(limit), originalCurrency: currency })
+          ...(amountChanged && { originalAmount: parseFloat(limit), originalCurrency: currency }),
+          // "Tous les mois" : le mois consulté suit désormais la limite par défaut, sinon
+          // il continuerait d'afficher son ancienne limite propre malgré la saisie.
+          ...(month && hasMonthLimit(budget, month.year, month.month) && {
+            monthOverride: { key: monthLimitKey(month.year, month.month), value: null }
+          })
         });
       } else {
         await addBudget(groupId, {
@@ -125,6 +183,30 @@ export default function BudgetModal({ groupId, budget, onClose, onSuccess }: Pro
             />
           </div>
 
+          {/* Portée de la limite (édition depuis un mois consulté) */}
+          {canScopeToMonth && month && (
+            <div>
+              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1.5">{t("scopeLabel")}</label>
+              <div className="flex bg-gray-100 dark:bg-gray-800 rounded-xl p-1">
+                {(["all", "month"] as LimitScope[]).map(sc => (
+                  <button
+                    key={sc}
+                    onClick={() => setScope(sc)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${scope === sc
+                      ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                      }`}
+                  >
+                    {sc === "all"
+                      ? t("scopeAll")
+                      : t("scopeMonth", { month: format(new Date(month.year, month.month), "MMMM yyyy", { locale: getDateFnsLocale(language) }) })}
+                  </button>
+                ))}
+              </div>
+              <p className="text-gray-500 text-xs mt-1.5">{scope === "all" ? t("scopeAllHint") : t("scopeMonthHint")}</p>
+            </div>
+          )}
+
           {/* Période */}
           <div>
             <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1.5">{t("periodLabel")}</label>
@@ -148,7 +230,7 @@ export default function BudgetModal({ groupId, budget, onClose, onSuccess }: Pro
 
           <button
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={loading || !ready}
             className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 dark:text-white font-medium py-3 rounded-xl transition-colors"
           >
             {loading ? "..." : isEditing ? t("save") : t("create")}

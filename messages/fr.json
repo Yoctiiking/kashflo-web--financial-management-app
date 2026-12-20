@@ -24,6 +24,9 @@
       "monthly": "Mensuel",
       "yearly": "Annuel",
       "custom": "Personnalisé"
+    },
+    "errors": {
+      "rateNotReady": "Taux de change indisponible. Vérifie ta connexion et réessaie dans un instant."
     }
   },
   "auth": {
@@ -196,6 +199,19 @@
         "popupClosed": "Fenêtre de confirmation fermée avant la fin.",
         "generic": "Erreur lors de la suppression"
       }
+    },
+    "repairAmounts": {
+      "title": "Vérifier les montants",
+      "description": "Si un total te semble anormalement élevé alors que les transactions affichent les bons montants, cet outil repère les montants mal convertis et les remet d'aplomb. Rien n'est modifié sans ton accord.",
+      "scanButton": "Analyser mes montants",
+      "scanning": "Analyse en cours…",
+      "none": "Tout est cohérent : aucun montant à corriger.",
+      "found": "{count, plural, one {# montant semble mal converti.} other {# montants semblent mal convertis.}}",
+      "detail": "Transactions : {transactions} · Budgets : {budgets} · Récurrences : {recurrences}",
+      "fixButton": "Corriger",
+      "fixing": "Correction en cours…",
+      "success": "{count, plural, one {# montant corrigé.} other {# montants corrigés.}} Les totaux sont à jour.",
+      "error": "L'opération a échoué. Vérifie ta connexion et réessaie."
     }
   },
   "lockScreen": {
@@ -398,8 +414,14 @@
       "required": "Tous les champs sont obligatoires",
       "invalidAmount": "Le montant doit être un nombre positif",
       "updateFailed": "Erreur lors de la modification",
-      "createFailed": "Erreur lors de la création"
-    }
+      "createFailed": "Erreur lors de la création",
+      "duplicate": "Un budget existe déjà pour cette catégorie. Modifie-le plutôt que d'en créer un second."
+    },
+    "scopeLabel": "La limite s'applique à",
+    "scopeAll": "Tous les mois",
+    "scopeMonth": "Ce mois seulement ({month})",
+    "scopeAllHint": "Modifie la limite par défaut, utilisée pour tous les mois sans limite propre.",
+    "scopeMonthHint": "Seul ce mois change ; les autres mois gardent leur limite actuelle."
   },
   "stats": {
     "title": "Statistiques",

@@ -15,14 +15,16 @@ interface Props {
   groupId: string;
   transaction?: Transaction; // si fourni, mode édition
   defaultCategory?: string; // ex: ouvert depuis un budget — verrouille type "dépense" + cette catégorie
+  defaultDate?: string; // AAAA-MM-JJ — date pré-remplie en création (ex: mois passé consulté) ; défaut : aujourd'hui
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export default function AddTransactionModal({ groupId, transaction, defaultCategory, onClose, onSuccess }: Props) {
+export default function AddTransactionModal({ groupId, transaction, defaultCategory, defaultDate, onClose, onSuccess }: Props) {
   const { symbol, currency, toBase, fromBase, formatCurrency, ready } = useCurrency(); const { user } = useAuth();
   const { profile } = useUserProfile();
   const t = useTranslations("transactionModal");
+  const tCommonErrors = useTranslations("common.errors");
   const isEditing = !!transaction;
   const lockCategory = !isEditing && !!defaultCategory;
 
@@ -40,7 +42,7 @@ export default function AddTransactionModal({ groupId, transaction, defaultCateg
   const [label, setLabel] = useState(transaction?.label || "");
   const [category, setCategory] = useState(transaction?.category || defaultCategory || "");
   const [date, setDate] = useState(
-    transaction ? transaction.date.toISOString().split("T")[0] : new Date().toISOString().split("T")[0]
+    transaction ? transaction.date.toISOString().split("T")[0] : defaultDate ?? new Date().toISOString().split("T")[0]
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -64,6 +66,11 @@ export default function AddTransactionModal({ groupId, transaction, defaultCateg
     }
     if (isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
       setError(t("errors.invalidAmount"));
+      return;
+    }
+
+    if (!ready) {
+      setError(tCommonErrors("rateNotReady"));
       return;
     }
 
@@ -195,7 +202,7 @@ export default function AddTransactionModal({ groupId, transaction, defaultCateg
           {/* Bouton */}
           <button
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={loading || !ready}
             className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 dark:text-white font-medium py-3 rounded-xl transition-colors"
           >
             {loading

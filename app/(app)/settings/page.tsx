@@ -16,6 +16,7 @@ import { useEffect } from "react";
 import FeedbackModal from "@/components/FeedbackModal";
 import PasswordInput from "@/components/PasswordInput";
 import CategoriesModal from "@/components/CategoriesModal";
+import RepairAmountsCard from "@/components/RepairAmountsCard";
 import { hasPinSet, removePin } from "@/lib/pinLock";
 import PinSetupModal from "@/components/PinSetupModal";
 import { useConfirm } from "@/lib/providers/ConfirmProvider";
@@ -343,6 +344,9 @@ export default function SettingsPage() {
                     </select>
                     {currencySuccess && <p className="text-emerald-600 dark:text-emerald-400 text-sm mt-3">✅ {t("currency.success")}</p>}
                 </div>
+
+                {/* Vérification des montants */}
+                <RepairAmountsCard />
 
                 {/* Langue */}
                 <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6">

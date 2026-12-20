@@ -11,34 +11,71 @@ export function getCurrencySymbol(currency: string): string {
   return CURRENCY_SYMBOLS[currency] || currency;
 }
 
+const RATE_RETRY_DELAYS_MS = [1500, 4000];
+
 export function useCurrency() {
   const { user } = useAuth();
   const [currency, setCurrency] = useState("CAD");
   const [rate, setRate] = useState(1);
   const [ready, setReady] = useState(false);
+  // Incrémenté pour relancer le chargement (retour du réseau) après un échec complet.
+  const [reloadKey, setReloadKey] = useState(0);
+  const [rateError, setRateError] = useState(false);
 
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
+
     const load = async () => {
       const profile = await getUserProfile(user.uid);
-      if (!profile) return;
-      setCurrency(profile.currency);
+      if (!profile || cancelled) return;
 
       if (profile.currency === "CAD") {
+        setCurrency("CAD");
         setRate(1);
-      } else {
+        setRateError(false);
+        setReady(true);
+        return;
+      }
+
+      // `currency` et `rate` ne sont publiés qu'ensemble, une fois le taux obtenu :
+      // sinon une saisie faite entre-temps serait enregistrée avec la devise du profil
+      // mais sans conversion (taux 1), et les totaux seraient faux par la suite.
+      // En cas d'échec on ne se rabat JAMAIS sur 1 : `ready` reste faux, les écrans
+      // affichent leur état de chargement et les enregistrements sont bloqués.
+      for (let attempt = 0; attempt <= RATE_RETRY_DELAYS_MS.length; attempt++) {
         try {
           const converted = await convertFromBase(1, profile.currency);
+          if (cancelled) return;
+          setCurrency(profile.currency);
           setRate(converted);
+          setRateError(false);
+          setReady(true);
+          return;
         } catch (err) {
           console.error("Erreur conversion devise:", err);
-          setRate(1);
+          const delay = RATE_RETRY_DELAYS_MS[attempt];
+          if (delay === undefined || cancelled) break;
+          await new Promise(resolve => setTimeout(resolve, delay));
+          if (cancelled) return;
         }
       }
-      setReady(true);
+      if (!cancelled) setRateError(true);
     };
+
     load();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, reloadKey]);
+
+  // Après un échec complet (réseau coupé), on retente dès que la connexion revient.
+  useEffect(() => {
+    if (!rateError) return;
+    const retry = () => setReloadKey(k => k + 1);
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [rateError]);
 
   // Formate une valeur déjà exprimée dans `currency` (aucune conversion appliquée) —
   // utilisé directement par formatCurrency (après conversion CAD → devise affichée)
@@ -61,9 +98,12 @@ export function useCurrency() {
   }, [formatRaw, rate]);
 
   // Montant saisi dans la devise affichée → CAD à stocker
+  // Lève une erreur tant que le taux n'est pas chargé : enregistrer un montant converti
+  // avec un taux provisoire de 1 corromprait les données (totaux faux ensuite).
   const toBase = useCallback((amount: number) => {
+    if (!ready) throw new Error("RATE_NOT_READY");
     return amount / rate;
-  }, [rate]);
+  }, [rate, ready]);
 
   // CAD stocké → montant numérique dans la devise affichée (pour pré-remplir un formulaire d'édition)
   const fromBase = useCallback((amount: number) => {
@@ -82,5 +122,5 @@ export function useCurrency() {
     return formatCurrency(amount);
   }, [formatRaw, formatCurrency, currency]);
 
-  return { currency, formatCurrency, displayAmount, toBase, fromBase, ready, symbol: getCurrencySymbol(currency) };
+  return { currency, formatCurrency, displayAmount, toBase, fromBase, ready, rateError, symbol: getCurrencySymbol(currency) };
 }

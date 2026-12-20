@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/providers/AuthProvider";
@@ -12,12 +12,14 @@ import BudgetModal from "@/components/BudgetModal";
 import { useCurrency } from "@/lib/hooks/useCurrency";
 import { useConfirm } from "@/lib/providers/ConfirmProvider";
 import CurrencyValue from "@/components/CurrencyValue";
+import { getBudgetLimitForMonth } from "@/lib/utils/budgetLimit";
 import { getMonthNames, getDateFnsLocale } from "@/lib/utils/months";
 import { useLanguage } from "@/lib/providers/LanguageProvider";
 import { Pencil, X, AlertTriangle } from "lucide-react";
 
 function BudgetsPageContent() {
   const { user } = useAuth();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const now = new Date();
   // ?year=&month= — passé par le bouton "Voir plus" du dashboard pour arriver
@@ -65,6 +67,12 @@ function BudgetsPageContent() {
     loadData();
   }, [loadData]);
 
+  // Garde l'URL synchronisée avec le mois affiché : en revenant du détail d'un budget
+  // (bouton retour), la page se rouvre sur ce mois et non sur celui du lien d'origine.
+  useEffect(() => {
+    router.replace(`/budgets?year=${currentYear}&month=${currentMonth}`, { scroll: false });
+  }, [router, currentYear, currentMonth]);
+
   const openMonthPicker = () => {
     setPickerYear(currentYear);
     setShowMonthPicker(true);
@@ -109,8 +117,8 @@ function BudgetsPageContent() {
 
   // Somme sur tout le mois affiché pour tous les types de période (journalier/
   // hebdomadaire inclus) — "aujourd'hui"/"cette semaine" réels n'ont pas de sens
-  // une fois qu'on peut naviguer vers un mois passé. Comportement volontairement
-  // différent de lib/utils/budgetUtils.ts (page détail budget, sans navigation).
+  // une fois qu'on peut naviguer vers un mois passé. Même règle que le dashboard et
+  // la page détail d'un budget.
   const getSpent = (budget: Budget) =>
     transactions
       .filter(t => t.type === "expense" && t.category === budget.category)
@@ -242,14 +250,15 @@ function BudgetsPageContent() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {budgets.map(budget => {
             const spent = getSpent(budget);
-            const percentage = Math.min((spent / budget.limit) * 100, 100);
-            const isOver = spent > budget.limit;
-            const remaining = budget.limit - spent;
+            const monthLimit = getBudgetLimitForMonth(budget, currentYear, currentMonth);
+            const percentage = Math.min((spent / monthLimit.limit) * 100, 100);
+            const isOver = spent > monthLimit.limit;
+            const remaining = monthLimit.limit - spent;
 
             return (
               <Link
                 key={budget.id}
-                href={`/budgets/${budget.id}`}
+                href={`/budgets/${budget.id}?year=${currentYear}&month=${currentMonth}`}
                 className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 hover:border-gray-300 dark:hover:border-gray-700 transition-colors block"
               >
                 {/* Header carte */}
@@ -281,7 +290,7 @@ function BudgetsPageContent() {
                       <CurrencyValue amount={spent} ready={ready} formatCurrency={formatCurrency} />
                       <span className="truncate">{t("spent")}</span>
                     </span>
-                    <CurrencyValue amount={budget.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, budget.originalAmount, budget.originalCurrency)} className="text-gray-500 shrink-0" />
+                    <CurrencyValue amount={monthLimit.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, monthLimit.originalAmount, monthLimit.originalCurrency)} className="text-gray-500 shrink-0" />
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2">
                     <div
@@ -325,6 +334,7 @@ function BudgetsPageContent() {
         <BudgetModal
           groupId={user.uid}
           budget={editingBudget}
+          month={{ year: currentYear, month: currentMonth }}
           onClose={() => setEditingBudget(null)}
           onSuccess={loadData}
         />

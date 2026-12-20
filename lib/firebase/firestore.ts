@@ -17,7 +17,8 @@ import {
   arrayRemove,
   arrayUnion,
   writeBatch,
-  onSnapshot
+  onSnapshot,
+  deleteField
 } from "firebase/firestore";
 import { db } from "./config";
 import { nanoid } from "nanoid";
@@ -27,6 +28,7 @@ import {
   UserProfile,
   TransactionType,
   BudgetPeriod,
+  BudgetMonthLimit,
   Recurrence,
   RecurrenceFrequency,
   SavingsGoal,
@@ -333,9 +335,23 @@ export const addBudget = async (
 export const updateBudget = async (
   userId: string,
   budgetId: string,
-  data: { category: string; limit: number; period: BudgetPeriod; originalAmount?: number; originalCurrency?: string }
+  data: {
+    category: string;
+    limit: number;
+    period: BudgetPeriod;
+    originalAmount?: number;
+    originalCurrency?: string;
+    // Définit (value) ou supprime (null) la limite propre à un mois ("AAAA_MM"), dans la
+    // même écriture que le reste de la mise à jour.
+    monthOverride?: { key: string; value: BudgetMonthLimit | null };
+  }
 ) => {
-  await updateDoc(doc(db, "users", userId, "budgets", budgetId), data);
+  const { monthOverride, ...fields } = data;
+  const payload: Record<string, unknown> = { ...fields };
+  if (monthOverride) {
+    payload[`monthlyLimits.${monthOverride.key}`] = monthOverride.value ?? deleteField();
+  }
+  await updateDoc(doc(db, "users", userId, "budgets", budgetId), payload);
 };
 
 export const deleteBudget = async (userId: string, budgetId: string) => {

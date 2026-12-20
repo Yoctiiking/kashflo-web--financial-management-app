@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/providers/AuthProvider";
 import { getUserProfile, getMonthTransactions, getTransactionsInRange, getBudgets, getRecurrences, updateOnboardingVersion } from "@/lib/firebase/firestore";
 import { Transaction, Budget, Recurrence } from "@/types";
+import { getBudgetLimitForMonth } from "@/lib/utils/budgetLimit";
 import { format } from "date-fns";
 import { fr, enUS } from "date-fns/locale";
 import { useTranslations } from "next-intl";
@@ -513,8 +514,8 @@ function DashboardPageContent() {
                                 .map(budget => {
                                     // Somme sur tout le mois affiché pour tous les types de période (journalier/
                                     // hebdomadaire inclus) — "aujourd'hui"/"cette semaine" réels n'ont pas de sens
-                                    // une fois qu'on peut naviguer vers un mois passé. Comportement volontairement
-                                    // différent de lib/utils/budgetUtils.ts (pages Budgets, sans navigation de période).
+                                    // une fois qu'on peut naviguer vers un mois passé. Même règle que la page
+                                    // Budgets et la page détail d'un budget.
                                     const spent = transactions
                                         .filter(t => t.type === "expense" && t.category === budget.category)
                                         .reduce((sum, t) => sum + t.amount, 0);
@@ -524,8 +525,9 @@ function DashboardPageContent() {
                                 .slice(0, 5)
                                 .map(budget => {
                                     const spent = budget.spent;
-                                    const percentage = Math.min((spent / budget.limit) * 100, 100);
-                                    const isOver = spent > budget.limit;
+                                    const monthLimit = getBudgetLimitForMonth(budget, currentYear, currentMonth);
+                                    const percentage = Math.min((spent / monthLimit.limit) * 100, 100);
+                                    const isOver = spent > monthLimit.limit;
                                     return (
                                         <div key={budget.id}>
                                             <div className="flex justify-between items-baseline gap-2 text-sm mb-1.5">
@@ -538,7 +540,7 @@ function DashboardPageContent() {
                                                 <span className={`inline-flex items-center gap-1 shrink-0 ${isOver ? "text-red-600 dark:text-red-400" : "text-gray-600 dark:text-gray-400"}`}>
                                                     <CurrencyValue amount={spent} ready={ready} formatCurrency={formatCurrency} />
                                                     <span>/</span>
-                                                    <CurrencyValue amount={budget.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, budget.originalAmount, budget.originalCurrency)} />
+                                                    <CurrencyValue amount={monthLimit.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, monthLimit.originalAmount, monthLimit.originalCurrency)} />
                                                 </span>
                                             </div>
                                             <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5">
