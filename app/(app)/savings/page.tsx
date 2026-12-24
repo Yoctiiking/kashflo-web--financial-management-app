@@ -7,6 +7,7 @@ import { getSavingsGoals, deleteSavingsGoal, addToSavingsGoal } from "@/lib/fire
 import { SavingsGoal } from "@/types";
 import SavingsGoalModal from "@/components/SavingsGoalModal";
 import { useCurrency } from "@/lib/hooks/useCurrency";
+import { convertFromBase } from "@/lib/currencyConverter";
 import CurrencyValue from "@/components/CurrencyValue";
 import { format } from "date-fns";
 import { getDateFnsLocale } from "@/lib/utils/months";
@@ -69,14 +70,17 @@ export default function SavingsPage() {
   if (isNaN(amount) || amount <= 0) return;
   try {
     const goal = goals.find(g => g.id === goalId);
-    // Si la devise active n'a pas changé depuis la dernière saisie, on prolonge le
-    // montant d'origine du même delta pour ne pas réintroduire de dérive. Sinon, on
-    // laisse le montant d'origine existant tel quel (il retombera sur le fallback CAD).
-    const original = goal && goal.originalCurrentCurrency === currency && goal.originalCurrentAmount !== undefined
-      ? { originalCurrentAmount: goal.originalCurrentAmount + amount, originalCurrentCurrency: currency }
-      : undefined;
+    // Le montant d'origine doit suivre chaque ajout, même fait dans une autre devise :
+    // sinon l'ajout disparaît de l'écran au retour dans la devise d'origine, puis est
+    // définitivement écrasé par l'ajout suivant.
+    let originalDelta: number | undefined;
+    if (goal?.originalCurrentAmount !== undefined && goal.originalCurrentCurrency) {
+      originalDelta = goal.originalCurrentCurrency === currency
+        ? amount
+        : await convertFromBase(toBase(amount), goal.originalCurrentCurrency);
+    }
 
-    await addToSavingsGoal(user.uid, goalId, toBase(amount), original);
+    await addToSavingsGoal(user.uid, goalId, toBase(amount), originalDelta);
     setAddingTo(null);
     setAddAmount("");
     await loadData();

@@ -397,6 +397,7 @@ export const addRecurrence = async (
     ...rest,
     ...(customDays !== undefined && { customDays }),
     nextOccurrence: Timestamp.fromDate(data.nextOccurrence),
+    anchorDay: data.nextOccurrence.getDate(),
     isActive: true,
     createdAt: serverTimestamp()
   });
@@ -412,16 +413,6 @@ export const toggleRecurrence = async (
   isActive: boolean
 ) => {
   await updateDoc(doc(db, "users", userId, "recurrences", recurrenceId), { isActive });
-};
-
-export const updateRecurrenceNextOccurrence = async (
-  userId: string,
-  recurrenceId: string,
-  nextOccurrence: Date
-) => {
-  await updateDoc(doc(db, "users", userId, "recurrences", recurrenceId), {
-    nextOccurrence: Timestamp.fromDate(nextOccurrence)
-  });
 };
 
 // ─── SAVINGS GOALS ───
@@ -491,14 +482,12 @@ export const addToSavingsGoal = async (
   userId: string,
   goalId: string,
   amount: number,
-  original?: { originalCurrentAmount: number; originalCurrentCurrency: string }
+  // Même ajout exprimé dans la devise de originalCurrentAmount (absent sur les anciens objectifs)
+  originalDelta?: number
 ) => {
   await updateDoc(doc(db, "users", userId, "savingsGoals", goalId), {
     currentAmount: increment(amount),
-    ...(original && {
-      originalCurrentAmount: original.originalCurrentAmount,
-      originalCurrentCurrency: original.originalCurrentCurrency
-    })
+    ...(originalDelta !== undefined && { originalCurrentAmount: increment(originalDelta) })
   });
 };
 
@@ -727,12 +716,30 @@ export const useSharedBudgetInvite = async (
   if (invite.expiresAt < new Date()) return { success: false, error: "Lien expiré" };
   if (!invite.multipleUse && invite.usedCount >= 1) return { success: false, error: "Lien déjà utilisé" };
 
-  await updateDoc(doc(db, "sharedBudgets", budgetId), {
-    members: arrayUnion(userId)
-  });
-  await updateDoc(doc(db, "sharedBudgets", budgetId, "invites", code), {
-    usedCount: increment(1)
-  });
+  // Déjà membre (ou créateur) : rien à écrire. La lecture est refusée aux non-membres.
+  try {
+    const budget = await getDoc(doc(db, "sharedBudgets", budgetId));
+    if (budget.data()?.members?.includes(userId)) return { success: true };
+  } catch {
+    // pas encore membre
+  }
+
+  // Dans le même lot : les règles Firestore n'autorisent l'arrivée d'un membre que si le
+  // code est valide (joinCode) et que son compteur d'utilisation avance en même temps.
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, "sharedBudgets", budgetId), {
+      members: arrayUnion(userId),
+      joinCode: code
+    });
+    batch.update(doc(db, "sharedBudgets", budgetId, "invites", code), {
+      usedCount: increment(1)
+    });
+    await batch.commit();
+  } catch (err) {
+    console.error(err);
+    return { success: false };
+  }
 
   return { success: true };
 };
@@ -755,7 +762,10 @@ export const migrateTransactionToSharedBudget = async (
   userId: string,
   transactionId: string,
   budgetId: string,
-  transaction: { amount: number; label: string; date: Date; addedByName: string }
+  transaction: {
+    amount: number; label: string; date: Date; addedByName: string;
+    category: string; originalAmount?: number; originalCurrency?: string;
+  }
 ) => {
   const batch = writeBatch(db);
 
@@ -768,6 +778,9 @@ export const migrateTransactionToSharedBudget = async (
     date: Timestamp.fromDate(transaction.date),
     addedBy: userId,
     addedByName: transaction.addedByName,
+    originalCategory: transaction.category,
+    ...(transaction.originalAmount !== undefined && { originalAmount: transaction.originalAmount }),
+    ...(transaction.originalCurrency !== undefined && { originalCurrency: transaction.originalCurrency }),
     createdAt: serverTimestamp()
   });
 
@@ -777,7 +790,10 @@ export const migrateTransactionToSharedBudget = async (
 export const unshareExpenseToPersonal = async (
   budgetId: string,
   expenseId: string,
-  expense: { amount: number; label: string; date: Date; addedBy: string }
+  expense: {
+    amount: number; label: string; date: Date; addedBy: string;
+    originalCategory?: string; originalAmount?: number; originalCurrency?: string;
+  }
 ) => {
   const batch = writeBatch(db);
 
@@ -787,8 +803,10 @@ export const unshareExpenseToPersonal = async (
   batch.set(transactionRef, {
     amount: expense.amount,
     type: "expense",
-    category: "Autre",
+    category: expense.originalCategory ?? "Autre",
     label: expense.label,
+    ...(expense.originalAmount !== undefined && { originalAmount: expense.originalAmount }),
+    ...(expense.originalCurrency !== undefined && { originalCurrency: expense.originalCurrency }),
     date: Timestamp.fromDate(expense.date),
     addedBy: expense.addedBy,
     recurrenceId: null,

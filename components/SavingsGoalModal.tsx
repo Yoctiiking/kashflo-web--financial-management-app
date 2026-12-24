@@ -6,6 +6,7 @@ import { addSavingsGoal, updateSavingsGoal } from "@/lib/firebase/firestore";
 import { SavingsGoal } from "@/types";
 import { useCurrency } from "@/lib/hooks/useCurrency";
 import { X } from "lucide-react";
+import { toDateInputValue } from "@/lib/utils/dateInput";
 
 interface Props {
   groupId: string;
@@ -34,7 +35,7 @@ export default function SavingsGoalModal({ groupId, goal, onClose, onSuccess }: 
     goal && ready ? prefillAmount(goal.currentAmount, goal.originalCurrentAmount, goal.originalCurrentCurrency).toFixed(2) : "0"
   );
   const [targetDate, setTargetDate] = useState(
-    goal?.targetDate ? goal.targetDate.toISOString().split("T")[0] : ""
+    goal?.targetDate ? toDateInputValue(goal.targetDate) : ""
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

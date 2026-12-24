@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { requireAdmin } from "@/lib/firebase/adminAuthCheck";
 
-const SUBCOLLECTIONS = ["transactions", "budgets", "recurrences", "savingsGoals"];
+const SUBCOLLECTIONS = ["transactions", "budgets", "recurrences", "savingsGoals", "importTemplates"];
 
 async function deleteCollection(collectionRef: FirebaseFirestore.CollectionReference) {
   const snapshot = await collectionRef.get();

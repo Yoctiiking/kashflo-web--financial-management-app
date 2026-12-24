@@ -477,6 +477,7 @@
     "subtitle": "Automatic transactions",
     "generate": "Generate",
     "new": "+ New",
+    "generateError": "Generation failed. Check your connection and try again.",
     "generatedNone": "✅ No transaction to generate — everything is up to date",
     "generatedCount": "✅ {count, plural, one {# transaction generated} other {# transactions generated}}",
     "emptyTitle": "No recurring transaction set",

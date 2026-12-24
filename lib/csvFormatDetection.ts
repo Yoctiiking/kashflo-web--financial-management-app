@@ -30,11 +30,16 @@ const parseMonthToken = (token: string): number | null => {
   return null;
 };
 
+// new Date() reporte les dates impossibles (31/02 → 3 mars) : on les refuse.
+const buildDate = (year: number, month: number, day: number): Date | null => {
+  const date = new Date(year, month, day);
+  return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day ? date : null;
+};
+
 const parseIsoDate = (s: string): Date | null => {
   const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (!m) return null;
-  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return isNaN(date.getTime()) ? null : date;
+  return buildDate(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 };
 
 const parseSlashDate = (s: string, dayFirst: boolean): Date | null => {
@@ -45,8 +50,7 @@ const parseSlashDate = (s: string, dayFirst: boolean): Date | null => {
   const y = Number(m[3]);
   const [day, month] = dayFirst ? [a, b] : [b, a];
   if (day < 1 || day > 31 || month < 1 || month > 12) return null;
-  const date = new Date(y, month - 1, day);
-  return isNaN(date.getTime()) ? null : date;
+  return buildDate(y, month - 1, day);
 };
 
 const parseDashDate = (s: string): Date | null => {
@@ -55,26 +59,23 @@ const parseDashDate = (s: string): Date | null => {
   const day = Number(m[1]);
   const month = Number(m[2]);
   if (day > 31 || month > 12) return null;
-  const date = new Date(Number(m[3]), month - 1, day);
-  return isNaN(date.getTime()) ? null : date;
+  return buildDate(Number(m[3]), month - 1, day);
 };
 
 const parseTextMonthDate = (s: string): Date | null => {
   // "31 déc 2025" / "31 décembre 2025"
-  let m = s.match(/^(\d{1,2})\s+([a-zà-ÿ]+)\.?\s+(\d{4})/i);
+  let m = s.match(/^(\d{1,2})(?:er|st|nd|rd|th)?\s+([a-zà-ÿ]+)\.?\s+(\d{4})/i);
   if (m) {
     const month = parseMonthToken(m[2]);
     if (month === null) return null;
-    const date = new Date(Number(m[3]), month, Number(m[1]));
-    return isNaN(date.getTime()) ? null : date;
+    return buildDate(Number(m[3]), month, Number(m[1]));
   }
   // "Dec 31, 2025" / "December 31 2025"
   m = s.match(/^([a-zà-ÿ]+)\.?\s+(\d{1,2}),?\s+(\d{4})/i);
   if (m) {
     const month = parseMonthToken(m[1]);
     if (month === null) return null;
-    const date = new Date(Number(m[3]), month, Number(m[2]));
-    return isNaN(date.getTime()) ? null : date;
+    return buildDate(Number(m[3]), month, Number(m[2]));
   }
   return null;
 };
@@ -155,9 +156,13 @@ export const parseAmount = (raw: string): number | null => {
   const lastDot = s.lastIndexOf(".");
   if (lastComma > -1 && lastDot > -1) {
     s = lastComma > lastDot ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
-  } else if (lastComma > -1) {
-    const decimals = s.length - lastComma - 1;
-    s = decimals === 3 ? s.replace(/,/g, "") : s.replace(",", ".");
+  } else if (lastComma > -1 || lastDot > -1) {
+    // Un seul type de séparateur : répété ou suivi de 3 chiffres, c'est un séparateur de
+    // milliers ("25.200", "1.000.000", "1,000"), sauf après un zéro ("0,500").
+    const sep = lastComma > -1 ? "," : ".";
+    const parts = s.split(sep);
+    const thousands = parts[0] !== "" && parts[0] !== "0" && parts.slice(1).every((part) => part.length === 3);
+    s = thousands ? parts.join("") : s.replace(sep, ".");
   }
 
   const value = parseFloat(s);

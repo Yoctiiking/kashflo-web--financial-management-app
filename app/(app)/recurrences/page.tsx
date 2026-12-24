@@ -22,6 +22,7 @@ export default function RecurrencesPage() {
   const [processing, setProcessing] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [generated, setGenerated] = useState<number | null>(null);
+  const [generateError, setGenerateError] = useState(false);
   const confirm = useConfirm();
   const t = useTranslations("recurrences");
   const tFrequency = useTranslations("common.frequency");
@@ -47,6 +48,7 @@ export default function RecurrencesPage() {
   const handleProcess = async () => {
     if (!user) return;
     setProcessing(true);
+    setGenerateError(false);
     try {
       const count = await processAllRecurrences(user.uid, recurrences, user.uid);
       setGenerated(count);
@@ -54,6 +56,8 @@ export default function RecurrencesPage() {
       setTimeout(() => setGenerated(null), 4000);
     } catch (err) {
       console.error(err);
+      setGenerateError(true);
+      await loadData();
     } finally {
       setProcessing(false);
     }
@@ -134,6 +138,12 @@ export default function RecurrencesPage() {
       </div>
 
       {/* Notification de génération */}
+      {generateError && (
+        <div className="mb-6 bg-red-500/10 border border-red-500/30 rounded-xl p-4">
+          <p className="text-red-600 dark:text-red-400 text-sm">{t("generateError")}</p>
+        </div>
+      )}
+
       {generated !== null && (
         <div className="mb-6 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4">
           <p className="text-emerald-600 dark:text-emerald-400 text-sm">

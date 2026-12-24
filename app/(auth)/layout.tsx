@@ -3,12 +3,13 @@
 import { useAuth } from "@/lib/providers/AuthProvider";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
+import { safeRedirect } from "@/lib/utils/safeRedirect";
 
 function AuthRedirect() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/dashboard";
+  const redirect = safeRedirect(searchParams.get("redirect"));
 
   useEffect(() => {
     if (!loading && user) {

@@ -10,6 +10,7 @@ import { useCurrency } from "@/lib/hooks/useCurrency";
 import { useUserProfile } from "@/lib/providers/UserProfileProvider";
 import CategorySelect from "@/components/CategorySelect";
 import { X } from "lucide-react";
+import { toDateInputValue } from "@/lib/utils/dateInput";
 
 interface Props {
   groupId: string;
@@ -42,7 +43,7 @@ export default function AddTransactionModal({ groupId, transaction, defaultCateg
   const [label, setLabel] = useState(transaction?.label || "");
   const [category, setCategory] = useState(transaction?.category || defaultCategory || "");
   const [date, setDate] = useState(
-    transaction ? transaction.date.toISOString().split("T")[0] : defaultDate ?? new Date().toISOString().split("T")[0]
+    transaction ? toDateInputValue(transaction.date) : defaultDate ?? toDateInputValue()
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

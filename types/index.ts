@@ -46,6 +46,9 @@ export interface Recurrence {
   frequency: RecurrenceFrequency;
   customDays?: number;
   nextOccurrence: Date;
+  // Jour du mois voulu (mensuel/annuel) : une échéance au 31 retombe au 28 en février
+  // puis revient au 31. Absent sur les récurrences créées avant ce champ.
+  anchorDay?: number;
   isActive: boolean;
   createdAt: Date;
   originalAmount?: number;
@@ -109,4 +112,6 @@ export interface SharedExpense {
   createdAt: Date;
   originalAmount?: number;
   originalCurrency?: string;
+  // Catégorie personnelle d'origine (dépense transférée depuis les transactions)
+  originalCategory?: string;
 }

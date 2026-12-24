@@ -7,6 +7,7 @@ import { loginUser } from "@/lib/firebase/auth";
 import PasswordInput from "@/components/PasswordInput";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import Link from "next/link";
+import { safeRedirect } from "@/lib/utils/safeRedirect";
 
 function LoginForm() {
   const [email, setEmail] = useState("");
@@ -18,7 +19,7 @@ function LoginForm() {
   const tCommon = useTranslations("auth.common");
 
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/dashboard";
+  const redirect = safeRedirect(searchParams.get("redirect"));
   const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 

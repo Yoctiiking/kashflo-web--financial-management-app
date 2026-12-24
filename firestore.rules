@@ -1,0 +1,98 @@
+rules_version = '2';
+
+// À copier dans la console Firebase (Firestore > Règles) de kashflo-dev ET de KashFlo-prod.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      // Lire un profil précis (noms des membres d'un budget partagé) : oui.
+      // Lister tous les comptes : réservé aux administrateurs (page Admin).
+      allow get: if request.auth != null;
+      allow list: if request.auth != null
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isAdmin', false) == true;
+
+      // isAdmin ne s'écrit que depuis le serveur ou la console.
+      allow create: if request.auth != null && request.auth.uid == userId
+        && !('isAdmin' in request.resource.data);
+      allow update: if request.auth != null && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin']);
+      allow delete: if request.auth != null && request.auth.uid == userId;
+
+      match /transactions/{id} { allow read, write: if request.auth != null && request.auth.uid == userId; }
+      match /budgets/{id} { allow read, write: if request.auth != null && request.auth.uid == userId; }
+      match /recurrences/{id} { allow read, write: if request.auth != null && request.auth.uid == userId; }
+      match /savingsGoals/{id} { allow read, write: if request.auth != null && request.auth.uid == userId; }
+      match /importTemplates/{id} { allow read, write: if request.auth != null && request.auth.uid == userId; }
+    }
+
+    match /feedback/{id} {
+      allow create: if request.auth != null;
+      allow read: if false;
+    }
+
+    match /sharedBudgets/{budgetId} {
+      // Rejoindre : uniquement soi-même, avec un code valide dont le compteur avance dans
+      // le même lot d'écritures (ce qui prouve qu'on connaît le code).
+      function joinsWithInvite() {
+        let invitePath = /databases/$(database)/documents/sharedBudgets/$(budgetId)/invites/$(request.resource.data.joinCode);
+        return !(request.auth.uid in resource.data.members)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'joinCode'])
+          && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+          && get(invitePath).data.expiresAt > request.time
+          && (get(invitePath).data.multipleUse || get(invitePath).data.usedCount == 0)
+          && getAfter(invitePath).data.usedCount == get(invitePath).data.usedCount + 1;
+      }
+
+      // Quitter : un membre ne peut retirer que lui-même.
+      function leaves() {
+        return request.auth.uid in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members == resource.data.members.removeAll([request.auth.uid]);
+      }
+
+      allow read: if request.auth != null
+        && (request.auth.uid in resource.data.members || resource.data.createdBy == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.members == [request.auth.uid];
+      allow update: if request.auth != null && (
+        (resource.data.createdBy == request.auth.uid && request.resource.data.createdBy == resource.data.createdBy)
+        || leaves()
+        || joinsWithInvite());
+      allow delete: if request.auth != null && request.auth.uid == resource.data.createdBy;
+
+      match /expenses/{id} {
+        function budget() {
+          return get(/databases/$(database)/documents/sharedBudgets/$(budgetId)).data;
+        }
+        allow read: if request.auth != null && request.auth.uid in budget().members;
+        allow create: if request.auth != null && request.auth.uid in budget().members
+          && request.resource.data.addedBy == request.auth.uid;
+        allow update: if request.auth != null && request.auth.uid in budget().members
+          && resource.data.addedBy == request.auth.uid
+          && request.resource.data.addedBy == resource.data.addedBy;
+        allow delete: if request.auth != null
+          && ((request.auth.uid in budget().members && resource.data.addedBy == request.auth.uid)
+              || request.auth.uid == budget().createdBy);
+      }
+
+      match /invites/{code} {
+        function isOwner() {
+          return request.auth != null
+            && request.auth.uid == get(/databases/$(database)/documents/sharedBudgets/$(budgetId)).data.createdBy;
+        }
+        allow get: if true;
+        allow list: if isOwner();
+        allow create, delete: if isOwner();
+        allow update: if isOwner() || (request.auth != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount'])
+          && request.resource.data.usedCount == resource.data.usedCount + 1);
+      }
+    }
+
+    match /system/exchangeRates {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+  }
+}

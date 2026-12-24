@@ -25,6 +25,7 @@ import MigrateTransactionModal from "@/components/MigrateTransactionModal";
 import { useConfirm } from "@/lib/providers/ConfirmProvider";
 import SharedBudgetModal from "@/components/SharedBudgetModal";
 import { Pencil, X, AlertTriangle } from "lucide-react";
+import { toDateInputValue } from "@/lib/utils/dateInput";
 
 const EXPIRY_OPTIONS = [
   { key: "expiry1h", minutes: 60 },
@@ -90,7 +91,7 @@ export default function SharedBudgetDetailPage() {
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(toDateInputValue());
   const [formError, setFormError] = useState("");
   const [formLoading, setFormLoading] = useState(false);
 
@@ -140,7 +141,7 @@ export default function SharedBudgetDetailPage() {
     setEditingExpense(null);
     setLabel("");
     setAmount("");
-    setDate(new Date().toISOString().split("T")[0]);
+    setDate(toDateInputValue());
     setFormError("");
   }, []);
 
@@ -151,7 +152,7 @@ export default function SharedBudgetDetailPage() {
       setEditingExpense(null);
       setLabel("");
       setAmount("");
-      setDate(new Date().toISOString().split("T")[0]);
+      setDate(toDateInputValue());
       setFormError("");
       setShowAddExpense(true);
     }
@@ -232,7 +233,7 @@ export default function SharedBudgetDetailPage() {
     setEditingExpense(expense);
     setLabel(expense.label);
     setAmount(prefillAmount(expense.amount, expense.originalAmount, expense.originalCurrency).toFixed(2));
-    setDate(expense.date.toISOString().split("T")[0]);
+    setDate(toDateInputValue(expense.date));
     setFormError("");
   };
 
@@ -254,7 +255,10 @@ export default function SharedBudgetDetailPage() {
         amount: deletingExpense.amount,
         label: deletingExpense.label,
         date: deletingExpense.date,
-        addedBy: deletingExpense.addedBy
+        addedBy: deletingExpense.addedBy,
+        originalCategory: deletingExpense.originalCategory,
+        originalAmount: deletingExpense.originalAmount,
+        originalCurrency: deletingExpense.originalCurrency
       });
     } catch (err) {
       console.error(err);

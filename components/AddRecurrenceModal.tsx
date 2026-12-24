@@ -9,6 +9,7 @@ import { useCurrency } from "@/lib/hooks/useCurrency";
 import { useUserProfile } from "@/lib/providers/UserProfileProvider";
 import CategorySelect from "@/components/CategorySelect";
 import { X } from "lucide-react";
+import { toDateInputValue } from "@/lib/utils/dateInput";
 
 interface Props {
   groupId: string;
@@ -29,7 +30,7 @@ export default function AddRecurrenceModal({ groupId, onClose, onSuccess }: Prop
   const [category, setCategory] = useState("");
   const [customDays, setCustomDays] = useState("10");
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("monthly");
-  const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0]);
+  const [startDate, setStartDate] = useState(toDateInputValue());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 

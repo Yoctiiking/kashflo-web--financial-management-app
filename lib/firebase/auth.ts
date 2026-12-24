@@ -69,14 +69,6 @@ export const registerUser = async (
     createdAt: serverTimestamp()
   });
 
-  await setDoc(doc(db, "groups", groupId), {
-    name: "Mes finances",
-    members: [user.uid],
-    createdBy: user.uid,
-    currency: "CAD",
-    createdAt: serverTimestamp()
-  });
-
   return user;
 };
 
@@ -107,14 +99,6 @@ export const loginWithGoogle = async () => {
       language: detectDeviceLanguage(),
       expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
       incomeCategories: DEFAULT_INCOME_CATEGORIES,
-      createdAt: serverTimestamp()
-    });
-
-    await setDoc(doc(db, "groups", groupId), {
-      name: "Mes finances",
-      members: [user.uid],
-      createdBy: user.uid,
-      currency: "CAD",
       createdAt: serverTimestamp()
     });
   }
@@ -173,7 +157,7 @@ export const deleteAccount = async (currentPassword?: string) => {
     await reauthenticateWithPopup(user, new GoogleAuthProvider());
   }
 
-  const collections = ["transactions", "budgets", "recurrences", "savingsGoals"];
+  const collections = ["transactions", "budgets", "recurrences", "savingsGoals", "importTemplates"];
   for (const col of collections) {
     const snapshot = await getDocs(collection(db, "users", user.uid, col));
     await Promise.all(snapshot.docs.map(d => deleteDoc(d.ref)));

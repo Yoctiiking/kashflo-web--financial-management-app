@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useAuth } from "@/lib/providers/AuthProvider";
-import { getUserProfile } from "@/lib/firebase/firestore";
+import { useUserProfile } from "@/lib/providers/UserProfileProvider";
 import { convertFromBase } from "@/lib/currencyConverter";
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -14,7 +13,10 @@ export function getCurrencySymbol(currency: string): string {
 const RATE_RETRY_DELAYS_MS = [1500, 4000];
 
 export function useCurrency() {
-  const { user } = useAuth();
+  const { profile } = useUserProfile();
+  // Vient de l'écoute temps réel du profil : une lecture unique pouvait répondre « profil
+  // absent » au chargement et laisser les montants en gris indéfiniment.
+  const profileCurrency = profile ? profile.currency ?? "CAD" : null;
   const [currency, setCurrency] = useState("CAD");
   const [rate, setRate] = useState(1);
   const [ready, setReady] = useState(false);
@@ -23,14 +25,11 @@ export function useCurrency() {
   const [rateError, setRateError] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
+    if (!profileCurrency) return;
     let cancelled = false;
 
     const load = async () => {
-      const profile = await getUserProfile(user.uid);
-      if (!profile || cancelled) return;
-
-      if (profile.currency === "CAD") {
+      if (profileCurrency === "CAD") {
         setCurrency("CAD");
         setRate(1);
         setRateError(false);
@@ -43,11 +42,12 @@ export function useCurrency() {
       // mais sans conversion (taux 1), et les totaux seraient faux par la suite.
       // En cas d'échec on ne se rabat JAMAIS sur 1 : `ready` reste faux, les écrans
       // affichent leur état de chargement et les enregistrements sont bloqués.
+      setReady(false);
       for (let attempt = 0; attempt <= RATE_RETRY_DELAYS_MS.length; attempt++) {
         try {
-          const converted = await convertFromBase(1, profile.currency);
+          const converted = await convertFromBase(1, profileCurrency);
           if (cancelled) return;
-          setCurrency(profile.currency);
+          setCurrency(profileCurrency);
           setRate(converted);
           setRateError(false);
           setReady(true);
@@ -67,7 +67,7 @@ export function useCurrency() {
     return () => {
       cancelled = true;
     };
-  }, [user, reloadKey]);
+  }, [profileCurrency, reloadKey]);
 
   // Après un échec complet (réseau coupé), on retente dès que la connexion revient.
   useEffect(() => {

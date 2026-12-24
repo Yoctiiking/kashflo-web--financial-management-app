@@ -20,6 +20,7 @@ import { detectColumnMapping, computeColumnsSignature } from "@/lib/csvImportKey
 import { detectDateFormat, parseDateWithFormat, parseAmount, DATE_FORMAT_IDS, DateFormatId } from "@/lib/csvFormatDetection";
 import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES } from "@/lib/categories";
 import { Transaction, TransactionType } from "@/types";
+import { toDateInputValue } from "@/lib/utils/dateInput";
 
 interface Props {
   userId: string;
@@ -60,7 +61,7 @@ const isExcelFile = (file: File) => EXCEL_EXTENSIONS.some((ext) => file.name.toL
 
 const cellToString = (value: unknown): string => {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) return value.toISOString().split("T")[0];
+  if (value instanceof Date) return toDateInputValue(value);
   return String(value);
 };
 

@@ -477,6 +477,7 @@
     "subtitle": "Transactions automatiques",
     "generate": "Générer",
     "new": "+ Nouvelle",
+    "generateError": "La génération a échoué. Vérifie ta connexion puis réessaie.",
     "generatedNone": "✅ Aucune transaction à générer — tout est à jour",
     "generatedCount": "✅ {count, plural, one {# transaction générée} other {# transactions générées}}",
     "emptyTitle": "Aucune récurrence définie",

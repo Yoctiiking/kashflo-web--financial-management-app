@@ -7,6 +7,7 @@ import { registerUser } from "@/lib/firebase/auth";
 import PasswordInput from "@/components/PasswordInput";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import Link from "next/link";
+import { safeRedirect } from "@/lib/utils/safeRedirect";
 
 function RegisterForm() {
   const [displayName, setDisplayName] = useState("");
@@ -19,7 +20,7 @@ function RegisterForm() {
   const tCommon = useTranslations("auth.common");
 
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/dashboard";
+  const redirect = safeRedirect(searchParams.get("redirect"));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -146,7 +146,10 @@ export default function MigrateTransactionModal({ budgetId, onClose, onSuccess }
                         amount: tx.amount,
                         label: tx.label,
                         date: tx.date,
-                        addedByName: user.displayName || "Utilisateur"
+                        addedByName: user.displayName || "Utilisateur",
+                        category: tx.category,
+                        originalAmount: tx.originalAmount,
+                        originalCurrency: tx.originalCurrency
                     }
                 );
             }
