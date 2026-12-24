@@ -17,7 +17,7 @@ export default function SharedBudgetsPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingBudget, setEditingBudget] = useState<SharedBudget | null>(null);
-  const { formatCurrency, ready } = useCurrency();
+  const { displayAmount, ready } = useCurrency();
   const t = useTranslations("sharedBudgets");
   const tPeriod = useTranslations("common.period");
   const periodLabel: Record<string, string> = {
@@ -110,7 +110,7 @@ export default function SharedBudgetsPage() {
                   </div>
                 )}
               </div>
-              <CurrencyValue amount={budget.limit} ready={ready} formatCurrency={formatCurrency} className="text-emerald-600 dark:text-emerald-400 font-semibold" />
+              <CurrencyValue amount={budget.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, budget.originalAmount, budget.originalCurrency)} className="text-emerald-600 dark:text-emerald-400 font-semibold" />
               <p className="text-gray-400 dark:text-gray-600 text-xs mt-1">
                 {t("memberCount", { count: budget.members.length })}
               </p>

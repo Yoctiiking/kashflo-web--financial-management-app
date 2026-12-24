@@ -160,17 +160,11 @@ function DashboardPageContent() {
         }
     };
 
-    const totalIncome = transactions
-        .filter(t => t.type === "income")
-        .reduce((sum, t) => sum + t.amount, 0);
+    const { formatAmount, displayAmount, toDisplay, sumDisplay, ready } = useCurrency();
 
-    const totalExpenses = transactions
-        .filter(t => t.type === "expense")
-        .reduce((sum, t) => sum + t.amount, 0);
-
+    const totalIncome = sumDisplay(transactions.filter(t => t.type === "income"));
+    const totalExpenses = sumDisplay(transactions.filter(t => t.type === "expense"));
     const balance = totalIncome - totalExpenses;
-
-    const { formatCurrency, displayAmount, ready } = useCurrency();
 
     const currentMonthLabel = format(new Date(currentYear, currentMonth), "MMMM yyyy", { locale: dateLocale });
 
@@ -196,7 +190,7 @@ function DashboardPageContent() {
     const monthExpenses = transactions.filter(t => t.type === "expense");
     const pieData = Object.entries(
         monthExpenses.reduce((acc, t) => {
-            acc[t.category] = (acc[t.category] || 0) + t.amount;
+            acc[t.category] = (acc[t.category] || 0) + toDisplay(t.amount, t.originalAmount, t.originalCurrency);
             return acc;
         }, {} as Record<string, number>)
     )
@@ -209,8 +203,8 @@ function DashboardPageContent() {
     // loadYearTransactions), donc chaque transaction reçue appartient au range.
     const yearEvolutionData = Array.from({ length: currentMonth + 1 }, (_, i) => i).reduce<{ month: string; monthName: string; solde: number; income: number; expenses: number }[]>((acc, monthIndex) => {
         const monthTx = yearTransactions.filter(t => t.date.getMonth() === monthIndex);
-        const income = monthTx.filter(t => t.type === "income").reduce((sum, t) => sum + t.amount, 0);
-        const expenses = monthTx.filter(t => t.type === "expense").reduce((sum, t) => sum + t.amount, 0);
+        const income = sumDisplay(monthTx.filter(t => t.type === "income"));
+        const expenses = sumDisplay(monthTx.filter(t => t.type === "expense"));
         const previousSolde = acc.length > 0 ? acc[acc.length - 1].solde : 0;
         acc.push({
             // "MMM" plutôt qu'un slice(0, 3) du nom complet : en français, "juin" et
@@ -236,13 +230,13 @@ function DashboardPageContent() {
             <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-3 text-sm space-y-1">
                 <p className="text-gray-900 dark:text-white font-medium capitalize">{label}</p>
                 <p className={point.solde >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>
-                    {t("yearEvolution.tooltipBalance")} : <CurrencyValue amount={point.solde} ready={ready} formatCurrency={formatCurrency} />
+                    {t("yearEvolution.tooltipBalance")} : <CurrencyValue amount={point.solde} ready={ready} formatCurrency={formatAmount} />
                 </p>
                 <p className="text-emerald-600 dark:text-emerald-400">
-                    {t("yearEvolution.tooltipIncome", { month: point.monthName })} : <CurrencyValue amount={point.income} ready={ready} formatCurrency={formatCurrency} prefix="+" />
+                    {t("yearEvolution.tooltipIncome", { month: point.monthName })} : <CurrencyValue amount={point.income} ready={ready} formatCurrency={formatAmount} prefix="+" />
                 </p>
                 <p className="text-red-600 dark:text-red-400">
-                    {t("yearEvolution.tooltipExpenses", { month: point.monthName })} : <CurrencyValue amount={point.expenses} ready={ready} formatCurrency={formatCurrency} prefix="-" />
+                    {t("yearEvolution.tooltipExpenses", { month: point.monthName })} : <CurrencyValue amount={point.expenses} ready={ready} formatCurrency={formatAmount} prefix="-" />
                 </p>
             </div>
         );
@@ -254,7 +248,7 @@ function DashboardPageContent() {
             <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-3 text-sm">
                 <p className="text-gray-900 dark:text-white font-medium">{payload[0].name}</p>
                 <p style={{ color: payload[0].payload.fill }}>
-                    <CurrencyValue amount={payload[0].value} ready={ready} formatCurrency={formatCurrency} />
+                    <CurrencyValue amount={payload[0].value} ready={ready} formatCurrency={formatAmount} />
                 </p>
             </div>
         );
@@ -402,17 +396,17 @@ function DashboardPageContent() {
                     <CurrencyValue
                         amount={balance}
                         ready={ready}
-                        formatCurrency={formatCurrency}
+                        formatCurrency={formatAmount}
                         className={`text-2xl font-bold truncate ${balance >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
                     />
                 </div>
                 <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 min-w-0">
                     <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t("stats.income")}</p>
-                    <CurrencyValue amount={totalIncome} ready={ready} formatCurrency={formatCurrency} className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 truncate" />
+                    <CurrencyValue amount={totalIncome} ready={ready} formatCurrency={formatAmount} className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 truncate" />
                 </div>
                 <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 min-w-0">
                     <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t("stats.expenses")}</p>
-                    <CurrencyValue amount={totalExpenses} ready={ready} formatCurrency={formatCurrency} className="text-2xl font-bold text-red-600 dark:text-red-400 truncate" />
+                    <CurrencyValue amount={totalExpenses} ready={ready} formatCurrency={formatAmount} className="text-2xl font-bold text-red-600 dark:text-red-400 truncate" />
                 </div>
             </div>
 
@@ -428,19 +422,19 @@ function DashboardPageContent() {
                         <CurrencyValue
                             amount={yearBalance}
                             ready={ready}
-                            formatCurrency={formatCurrency}
+                            formatCurrency={formatAmount}
                             className={`text-xl font-bold ${yearBalance >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
                         />
                         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 mt-1 text-xs">
                             <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                                 <ArrowDownLeft className="w-3 h-3" strokeWidth={2} />
                                 {t("yearEvolution.incomeTotal")}
-                                <CurrencyValue amount={yearIncome} ready={ready} formatCurrency={formatCurrency} prefix="+" />
+                                <CurrencyValue amount={yearIncome} ready={ready} formatCurrency={formatAmount} prefix="+" />
                             </span>
                             <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
                                 <ArrowUpRight className="w-3 h-3" strokeWidth={2} />
                                 {t("yearEvolution.expensesTotal")}
-                                <CurrencyValue amount={yearExpenses} ready={ready} formatCurrency={formatCurrency} prefix="-" />
+                                <CurrencyValue amount={yearExpenses} ready={ready} formatCurrency={formatAmount} prefix="-" />
                             </span>
                         </div>
                     </div>
@@ -516,9 +510,8 @@ function DashboardPageContent() {
                                     // hebdomadaire inclus) — "aujourd'hui"/"cette semaine" réels n'ont pas de sens
                                     // une fois qu'on peut naviguer vers un mois passé. Même règle que la page
                                     // Budgets et la page détail d'un budget.
-                                    const spent = transactions
-                                        .filter(t => t.type === "expense" && t.category === budget.category)
-                                        .reduce((sum, t) => sum + t.amount, 0);
+                                    const spent = sumDisplay(transactions
+                                        .filter(t => t.type === "expense" && t.category === budget.category));
                                     return { ...budget, spent };
                                 })
                                 .sort((a, b) => b.spent - a.spent)
@@ -526,8 +519,9 @@ function DashboardPageContent() {
                                 .map(budget => {
                                     const spent = budget.spent;
                                     const monthLimit = getBudgetLimitForMonth(budget, currentYear, currentMonth);
-                                    const percentage = Math.min((spent / monthLimit.limit) * 100, 100);
-                                    const isOver = spent > monthLimit.limit;
+                                    const limitValue = toDisplay(monthLimit.limit, monthLimit.originalAmount, monthLimit.originalCurrency);
+                                    const percentage = Math.min((spent / limitValue) * 100, 100);
+                                    const isOver = spent > limitValue;
                                     return (
                                         <div key={budget.id}>
                                             <div className="flex justify-between items-baseline gap-2 text-sm mb-1.5">
@@ -538,9 +532,9 @@ function DashboardPageContent() {
                                                     </span>
                                                 </div>
                                                 <span className={`inline-flex items-center gap-1 shrink-0 ${isOver ? "text-red-600 dark:text-red-400" : "text-gray-600 dark:text-gray-400"}`}>
-                                                    <CurrencyValue amount={spent} ready={ready} formatCurrency={formatCurrency} />
+                                                    <CurrencyValue amount={spent} ready={ready} formatCurrency={formatAmount} />
                                                     <span>/</span>
-                                                    <CurrencyValue amount={monthLimit.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, monthLimit.originalAmount, monthLimit.originalCurrency)} />
+                                                    <CurrencyValue amount={limitValue} ready={ready} formatCurrency={formatAmount} />
                                                 </span>
                                             </div>
                                             <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5">
@@ -650,7 +644,7 @@ function DashboardPageContent() {
                                         <CurrencyValue
                                             amount={entry.value}
                                             ready={ready}
-                                            formatCurrency={formatCurrency}
+                                            formatCurrency={formatAmount}
                                             className="text-gray-600 dark:text-gray-400 text-xs shrink-0 self-end sm:self-auto sm:ml-2"
                                         />
                                     </div>

@@ -147,7 +147,7 @@ export default function ImportTransactionsModal({ userId, onClose, onSuccess }: 
   const tCommonErrors = useTranslations("common.errors");
   const { user } = useAuth();
   const { language } = useLanguage();
-  const { toBase, fromBase, formatCurrency, currency, ready } = useCurrency();
+  const { toBase, toDisplay, formatAmount, currency, ready } = useCurrency();
   const { profile } = useUserProfile();
 
   const expenseCategories = profile?.expenseCategories ?? DEFAULT_EXPENSE_CATEGORIES;
@@ -453,7 +453,7 @@ export default function ImportTransactionsModal({ userId, onClose, onSuccess }: 
 
       const isDuplicate = !hardInvalid && date !== null && baseAmount !== null && existing.some((tx) =>
         isSameDay(tx.date, date) &&
-        Math.abs(tx.amount - baseAmount) < 0.01 &&
+        Math.abs(toDisplay(tx.amount, tx.originalAmount, tx.originalCurrency) - originalAmount!) < 0.01 &&
         normalizeLabel(tx.label) === normalizeLabel(label)
       );
 
@@ -833,7 +833,7 @@ export default function ImportTransactionsModal({ userId, onClose, onSuccess }: 
                             </span>
                           </td>
                           <td className="px-3 py-2 text-right text-gray-900 dark:text-white whitespace-nowrap">
-                            {row.baseAmount !== null ? formatCurrency(fromBase(row.baseAmount)) : "—"}
+                            {row.originalAmount !== null ? formatAmount(row.originalAmount) : "—"}
                           </td>
                         </tr>
                       ))}

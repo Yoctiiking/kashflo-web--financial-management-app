@@ -55,7 +55,7 @@ export default function MigrateTransactionModal({ budgetId, onClose, onSuccess }
     const [dateFilter, setDateFilter] = useState("");
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-    const { formatCurrency, ready } = useCurrency();
+    const { formatAmount, displayAmount, toDisplay, sumDisplay, ready } = useCurrency();
 
     const now = new Date();
     const [navYear, setNavYear] = useState(now.getFullYear());
@@ -164,7 +164,7 @@ export default function MigrateTransactionModal({ budgetId, onClose, onSuccess }
     const filtered = transactions.filter(t => {
         const matchesSearch = effectiveSearch === "" ||
             t.label.toLowerCase().includes(effectiveSearch.toLowerCase()) ||
-            t.amount.toString().includes(effectiveSearch);
+            toDisplay(t.amount, t.originalAmount, t.originalCurrency).toString().includes(effectiveSearch);
 
         const matchesDate = dateFilter === "" ||
             format(t.date, "yyyy-MM-dd") === dateFilter;
@@ -172,9 +172,7 @@ export default function MigrateTransactionModal({ budgetId, onClose, onSuccess }
         return matchesSearch && matchesDate;
     });
 
-    const selectedTotal = transactions
-        .filter(t => selectedIds.has(t.id))
-        .reduce((sum, t) => sum + t.amount, 0);
+    const selectedTotal = sumDisplay(transactions.filter(t => selectedIds.has(t.id)));
 
     const isCurrentMonthDisplayed = navYear === now.getFullYear() && navMonth === now.getMonth() && !parsedSearch;
 
@@ -291,7 +289,7 @@ export default function MigrateTransactionModal({ budgetId, onClose, onSuccess }
                                                 {tx.category} · {format(tx.date, "d MMM yyyy", { locale: dateLocale })}
                                             </p>
                                         </div>
-                                        <CurrencyValue amount={tx.amount} ready={ready} formatCurrency={formatCurrency} className="text-red-600 dark:text-red-400 font-semibold text-sm shrink-0" />
+                                        <CurrencyValue amount={tx.amount} ready={ready} formatCurrency={(amt) => displayAmount(amt, tx.originalAmount, tx.originalCurrency)} className="text-red-600 dark:text-red-400 font-semibold text-sm shrink-0" />
                                     </button>
                                 );
                             })}
@@ -303,7 +301,7 @@ export default function MigrateTransactionModal({ budgetId, onClose, onSuccess }
                     <div className="p-6 pt-4 border-t border-gray-200 dark:border-gray-800 shrink-0 space-y-3">
                         <div className="flex justify-between text-sm">
                             <span className="text-gray-600 dark:text-gray-400">{t("selectedCount", { count: selectedIds.size })}</span>
-                            <CurrencyValue amount={selectedTotal} ready={ready} formatCurrency={formatCurrency} className="text-gray-900 dark:text-white font-semibold" />
+                            <CurrencyValue amount={selectedTotal} ready={ready} formatCurrency={formatAmount} className="text-gray-900 dark:text-white font-semibold" />
                         </div>
                         <button
                             onClick={handleMigrateSelected}

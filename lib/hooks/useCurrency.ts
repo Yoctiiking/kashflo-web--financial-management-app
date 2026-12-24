@@ -78,8 +78,8 @@ export function useCurrency() {
   }, [rateError]);
 
   // Formate une valeur déjà exprimée dans `currency` (aucune conversion appliquée) —
-  // utilisé directement par formatCurrency (après conversion CAD → devise affichée)
-  // et par displayAmount quand le montant d'origine est réutilisé tel quel.
+  // exposé sous le nom formatAmount (totaux calculés avec sumDisplay/toDisplay) et
+  // utilisé par formatCurrency (après conversion CAD → devise affichée).
   const formatRaw = useCallback((value: number) => {
     if (Math.abs(value) >= 1_000_000) {
       return new Intl.NumberFormat("fr-CA", {
@@ -110,17 +110,28 @@ export function useCurrency() {
     return amount * rate;
   }, [rate]);
 
-  // Affiche un montant sans dérive dans le temps : si la devise active de l'utilisateur
-  // n'a pas changé depuis la création (originalCurrency === currency), on réaffiche
-  // originalAmount tel quel (pas de repassage par le taux de change actuel). Sinon, ou
-  // si les champs d'origine sont absents (données créées avant cette fonctionnalité),
-  // on retombe sur la conversion CAD habituelle — comportement inchangé.
-  const displayAmount = useCallback((amount: number, originalAmount?: number, originalCurrency?: string) => {
+  // Valeur numérique d'un montant dans la devise affichée, sans dérive dans le temps : si
+  // la devise active n'a pas changé depuis la saisie (originalCurrency === currency), c'est
+  // originalAmount tel quel (pas de repassage par le taux du jour). Sinon, ou si les champs
+  // d'origine sont absents (données anciennes), conversion depuis le montant CAD stocké.
+  const toDisplay = useCallback((amount: number, originalAmount?: number, originalCurrency?: string) => {
     if (originalAmount !== undefined && originalCurrency !== undefined && originalCurrency === currency) {
-      return formatRaw(originalAmount);
+      return originalAmount;
     }
-    return formatCurrency(amount);
-  }, [formatRaw, formatCurrency, currency]);
+    return amount * rate;
+  }, [currency, rate]);
 
-  return { currency, formatCurrency, displayAmount, toBase, fromBase, ready, rateError, symbol: getCurrencySymbol(currency) };
+  // Total d'une liste dans la devise affichée. À utiliser pour TOUS les totaux : additionner
+  // les montants CAD puis convertir ferait varier les totaux des mois passés avec le taux.
+  // Arrondi au centime pour que les comparaisons à une limite ne butent pas sur les flottants.
+  const sumDisplay = useCallback((items: { amount: number; originalAmount?: number; originalCurrency?: string }[]) => {
+    const total = items.reduce((sum, i) => sum + toDisplay(i.amount, i.originalAmount, i.originalCurrency), 0);
+    return Math.round(total * 100) / 100;
+  }, [toDisplay]);
+
+  const displayAmount = useCallback((amount: number, originalAmount?: number, originalCurrency?: string) => {
+    return formatRaw(toDisplay(amount, originalAmount, originalCurrency));
+  }, [formatRaw, toDisplay]);
+
+  return { currency, formatCurrency, formatAmount: formatRaw, displayAmount, toDisplay, sumDisplay, toBase, fromBase, ready, rateError, symbol: getCurrencySymbol(currency) };
 }

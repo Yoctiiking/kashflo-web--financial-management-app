@@ -48,7 +48,7 @@ export default function SharedBudgetDetailPage() {
   const [multipleUse, setMultipleUse] = useState(false);
   const [expiryMinutes, setExpiryMinutes] = useState(1440);
   const [copiedCode, setCopiedCode] = useState(false);
-  const { formatCurrency, displayAmount, ready, symbol, currency, toBase, fromBase } = useCurrency(); const confirm = useConfirm();
+  const { formatAmount, displayAmount, toDisplay, sumDisplay, ready, symbol, currency, toBase, fromBase } = useCurrency(); const confirm = useConfirm();
 
   // Montant à pré-remplir : la valeur d'origine telle que saisie si la devise active
   // n'a pas changé depuis (pas de dérive) ; sinon reconversion CAD habituelle.
@@ -321,9 +321,10 @@ export default function SharedBudgetDetailPage() {
     setVisibleMembersCount(5);
   }, [budgetId]);
 
-  const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const percentage = budget ? Math.min((totalSpent / budget.limit) * 100, 100) : 0;
-  const isOver = budget ? totalSpent > budget.limit : false;
+  const totalSpent = sumDisplay(expenses);
+  const limitValue = budget ? toDisplay(budget.limit, budget.originalAmount, budget.originalCurrency) : 0;
+  const percentage = budget ? Math.min((totalSpent / limitValue) * 100, 100) : 0;
+  const isOver = budget ? totalSpent > limitValue : false;
   const isAdmin = budget?.createdBy === user?.uid;
 
   if (loading) {
@@ -412,10 +413,10 @@ export default function SharedBudgetDetailPage() {
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 mb-6">
         <div className="flex justify-between items-baseline gap-2 text-sm mb-2">
           <span className={`inline-flex items-center gap-1 min-w-0 ${isOver ? "text-red-600 dark:text-red-400 font-semibold" : "text-gray-900 dark:text-white font-semibold"}`}>
-            <CurrencyValue amount={totalSpent} ready={ready} formatCurrency={formatCurrency} />
+            <CurrencyValue amount={totalSpent} ready={ready} formatCurrency={formatAmount} />
             <span className="truncate">{t("spent")}</span>
           </span>
-          <CurrencyValue amount={budget.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, budget.originalAmount, budget.originalCurrency)} className="text-gray-600 dark:text-gray-400 shrink-0" />
+          <CurrencyValue amount={limitValue} ready={ready} formatCurrency={formatAmount} className="text-gray-600 dark:text-gray-400 shrink-0" />
         </div>
         <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-3 mb-2">
           <div
@@ -425,8 +426,8 @@ export default function SharedBudgetDetailPage() {
         </div>
         <p className={`text-xs ${isOver ? "text-red-600 dark:text-red-400" : "text-gray-500"}`}>
           {isOver
-            ? <><AlertTriangle className="w-3.5 h-3.5 inline -mt-0.5 mr-1" strokeWidth={2} />{t("over")} <CurrencyValue amount={totalSpent - budget.limit} ready={ready} formatCurrency={formatCurrency} /></>
-            : <><CurrencyValue amount={budget.limit - totalSpent} ready={ready} formatCurrency={formatCurrency} /> {t("remainingPercent", { percent: Math.round(percentage) })}</>
+            ? <><AlertTriangle className="w-3.5 h-3.5 inline -mt-0.5 mr-1" strokeWidth={2} />{t("over")} <CurrencyValue amount={totalSpent - limitValue} ready={ready} formatCurrency={formatAmount} /></>
+            : <><CurrencyValue amount={limitValue - totalSpent} ready={ready} formatCurrency={formatAmount} /> {t("remainingPercent", { percent: Math.round(percentage) })}</>
           }
         </p>
       </div>

@@ -33,7 +33,7 @@ export default function StatsPage() {
   const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
-  const { formatCurrency, ready } = useCurrency();
+  const { formatAmount, toDisplay, sumDisplay, ready } = useCurrency();
   const t = useTranslations("stats");
   const { language } = useLanguage();
   const dateLocale = getDateFnsLocale(language);
@@ -68,13 +68,8 @@ export default function StatsPage() {
       t.date.getFullYear() === year
     );
 
-    const expenses = monthTx
-      .filter(t => t.type === "expense")
-      .reduce((sum, t) => sum + t.amount, 0);
-
-    const income = monthTx
-      .filter(t => t.type === "income")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const expenses = sumDisplay(monthTx.filter(t => t.type === "expense"));
+    const income = sumDisplay(monthTx.filter(t => t.type === "income"));
 
     return { month, expenses, income };
   });
@@ -88,7 +83,7 @@ export default function StatsPage() {
 
   const pieData = Object.entries(
     monthExpenses.reduce((acc, t) => {
-      acc[t.category] = (acc[t.category] || 0) + t.amount;
+      acc[t.category] = (acc[t.category] || 0) + toDisplay(t.amount, t.originalAmount, t.originalCurrency);
       return acc;
     }, {} as Record<string, number>)
   )
@@ -102,7 +97,7 @@ export default function StatsPage() {
         <p className="text-gray-600 dark:text-gray-400 mb-2 font-medium capitalize">{label}</p>
         {payload.map((entry: any) => (
           <p key={entry.name} style={{ color: entry.fill }}>
-            {entry.name === "income" ? t("barChart.income") : t("barChart.expenses")} : <CurrencyValue amount={entry.value} ready={ready} formatCurrency={formatCurrency} />
+            {entry.name === "income" ? t("barChart.income") : t("barChart.expenses")} : <CurrencyValue amount={entry.value} ready={ready} formatCurrency={formatAmount} />
           </p>
         ))}
       </div>
@@ -115,7 +110,7 @@ export default function StatsPage() {
       <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-3 text-sm">
         <p className="text-gray-900 dark:text-white font-medium">{payload[0].name}</p>
         <p style={{ color: payload[0].payload.fill }}>
-          <CurrencyValue amount={payload[0].value} ready={ready} formatCurrency={formatCurrency} />
+          <CurrencyValue amount={payload[0].value} ready={ready} formatCurrency={formatAmount} />
         </p>
       </div>
     );
@@ -156,7 +151,7 @@ export default function StatsPage() {
                   axisLine={false}
                   tickLine={false}
                   width={90}
-                  tickFormatter={(v) => formatCurrency(v)}
+                  tickFormatter={(v) => formatAmount(v)}
                 />
                 <Tooltip content={<CustomBarTooltip />} cursor={{ fill: "#ffffff08" }} />
                 <Bar dataKey="income" fill="#10b981" radius={[6, 6, 0, 0]} />
@@ -208,7 +203,7 @@ export default function StatsPage() {
                       />
                       <span className="text-gray-700 dark:text-gray-300 text-sm">{entry.name}</span>
                     </div>
-                    <CurrencyValue amount={entry.value} ready={ready} formatCurrency={formatCurrency} className="text-gray-600 dark:text-gray-400 text-sm" />
+                    <CurrencyValue amount={entry.value} ready={ready} formatCurrency={formatAmount} className="text-gray-600 dark:text-gray-400 text-sm" />
                   </div>
                 ))}
               </div>

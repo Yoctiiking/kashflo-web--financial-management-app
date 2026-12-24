@@ -25,7 +25,7 @@ export default function ExportRangeModal({ userId, onClose }: Props) {
   const [toYear, setToYear] = useState(now.getFullYear());
   const [loading, setLoading] = useState<"csv" | "pdf" | null>(null);
   const [error, setError] = useState("");
-  const { formatCurrency, fromBase, currency } = useCurrency();
+  const { formatAmount, toDisplay, currency } = useCurrency();
   const { language } = useLanguage();
   const monthNames = getMonthNames(language);
   const t = useTranslations("exportRangeModal");
@@ -50,9 +50,9 @@ export default function ExportRangeModal({ userId, onClose }: Props) {
       const rangeLabel = `${capitalize(monthNames[fromMonth])} ${fromYear} — ${capitalize(monthNames[toMonth])} ${toYear}`;
 
       if (type === "csv") {
-        exportTransactionsToCSV(transactions, `transactions_${filenameSuffix}`, fromBase, currency);
+        exportTransactionsToCSV(transactions, `transactions_${filenameSuffix}`, toDisplay, currency);
       } else {
-        exportTransactionsToPDF(transactions, `transactions_${filenameSuffix}`, rangeLabel, formatCurrency, fromBase, currency);
+        exportTransactionsToPDF(transactions, `transactions_${filenameSuffix}`, rangeLabel, formatAmount, toDisplay, currency);
       }
       onClose();
     } catch (err) {

@@ -119,12 +119,9 @@ function BudgetsPageContent() {
   // hebdomadaire inclus) — "aujourd'hui"/"cette semaine" réels n'ont pas de sens
   // une fois qu'on peut naviguer vers un mois passé. Même règle que le dashboard et
   // la page détail d'un budget.
+  const { formatAmount, toDisplay, sumDisplay, ready } = useCurrency();
   const getSpent = (budget: Budget) =>
-    transactions
-      .filter(t => t.type === "expense" && t.category === budget.category)
-      .reduce((sum, t) => sum + t.amount, 0);
-
-  const { formatCurrency, displayAmount, ready } = useCurrency();
+    sumDisplay(transactions.filter(t => t.type === "expense" && t.category === budget.category));
 
   const periodLabel: Record<string, string> = {
     daily: tPeriod("daily"),
@@ -251,9 +248,10 @@ function BudgetsPageContent() {
           {budgets.map(budget => {
             const spent = getSpent(budget);
             const monthLimit = getBudgetLimitForMonth(budget, currentYear, currentMonth);
-            const percentage = Math.min((spent / monthLimit.limit) * 100, 100);
-            const isOver = spent > monthLimit.limit;
-            const remaining = monthLimit.limit - spent;
+            const limitValue = toDisplay(monthLimit.limit, monthLimit.originalAmount, monthLimit.originalCurrency);
+            const percentage = Math.min((spent / limitValue) * 100, 100);
+            const isOver = spent > limitValue;
+            const remaining = limitValue - spent;
 
             return (
               <Link
@@ -287,10 +285,10 @@ function BudgetsPageContent() {
                 <div className="mb-3">
                   <div className="flex justify-between items-baseline gap-2 text-sm mb-1.5">
                     <span className={`inline-flex items-center gap-1 min-w-0 ${isOver ? "text-red-600 dark:text-red-400" : "text-gray-700 dark:text-gray-300"}`}>
-                      <CurrencyValue amount={spent} ready={ready} formatCurrency={formatCurrency} />
+                      <CurrencyValue amount={spent} ready={ready} formatCurrency={formatAmount} />
                       <span className="truncate">{t("spent")}</span>
                     </span>
-                    <CurrencyValue amount={monthLimit.limit} ready={ready} formatCurrency={(amt) => displayAmount(amt, monthLimit.originalAmount, monthLimit.originalCurrency)} className="text-gray-500 shrink-0" />
+                    <CurrencyValue amount={limitValue} ready={ready} formatCurrency={formatAmount} className="text-gray-500 shrink-0" />
                   </div>
                   <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2">
                     <div
@@ -303,8 +301,8 @@ function BudgetsPageContent() {
                 {/* Reste */}
                 <p className={`text-xs ${isOver ? "text-red-600 dark:text-red-400" : "text-gray-500"}`}>
                   {isOver
-                    ? <><AlertTriangle className="w-3.5 h-3.5 inline -mt-0.5 mr-1" strokeWidth={2} />{t("over")} <CurrencyValue amount={Math.abs(remaining)} ready={ready} formatCurrency={formatCurrency} /></>
-                    : <><CurrencyValue amount={remaining} ready={ready} formatCurrency={formatCurrency} /> {t("remaining")}</>
+                    ? <><AlertTriangle className="w-3.5 h-3.5 inline -mt-0.5 mr-1" strokeWidth={2} />{t("over")} <CurrencyValue amount={Math.abs(remaining)} ready={ready} formatCurrency={formatAmount} /></>
+                    : <><CurrencyValue amount={remaining} ready={ready} formatCurrency={formatAmount} /> {t("remaining")}</>
                   }
                 </p>
               </Link>

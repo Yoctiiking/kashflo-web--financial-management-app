@@ -93,14 +93,14 @@ function TransactionsPageContent() {
 
   const handleExportCSV = () => {
     const filenameSuffix = format(new Date(currentYear, currentMonth), "yyyy-MM");
-    exportTransactionsToCSV(filtered, `transactions_${filenameSuffix}`, fromBase, currency);
+    exportTransactionsToCSV(filtered, `transactions_${filenameSuffix}`, toDisplay, currency);
     setShowExportMenu(false);
   };
 
   const handleExportPDF = () => {
     const monthLabel = format(new Date(currentYear, currentMonth), "MMMM yyyy", { locale: dateLocale });
     const filenameSuffix = format(new Date(currentYear, currentMonth), "yyyy-MM");
-    exportTransactionsToPDF(filtered, `transactions_${filenameSuffix}`, monthLabel, formatCurrency, fromBase, currency);
+    exportTransactionsToPDF(filtered, `transactions_${filenameSuffix}`, monthLabel, formatAmount, toDisplay, currency);
     setShowExportMenu(false);
   };
 
@@ -162,7 +162,7 @@ function TransactionsPageContent() {
     loadData();
   }, [loadData]);
 
-  const { formatCurrency, displayAmount, fromBase, currency, ready } = useCurrency();
+  const { formatAmount, displayAmount, toDisplay, currency, ready } = useCurrency();
 
   const parsedSearch = parseMonthSearch(search, monthNames);
   const effectiveSearch = parsedSearch !== null ? parsedSearch.remainder : search;

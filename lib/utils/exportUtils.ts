@@ -7,7 +7,7 @@ import autoTable from "jspdf-autotable";
 export const exportTransactionsToCSV = (
     transactions: Transaction[],
     filename: string,
-    toDisplay: (amount: number) => number,
+    toDisplay: (amount: number, originalAmount?: number, originalCurrency?: string) => number,
     currency: string
 ) => {
     const headers = ["Date", "Type", "Catégorie", "Description", "Montant", "Devise"];
@@ -16,7 +16,7 @@ export const exportTransactionsToCSV = (
         t.type === "income" ? "Revenu" : "Dépense",
         t.category,
         t.label,
-        toDisplay(t.amount).toFixed(2),
+        toDisplay(t.amount, t.originalAmount, t.originalCurrency).toFixed(2),
         currency
     ]);
 
@@ -38,8 +38,8 @@ export const exportTransactionsToPDF = (
     transactions: Transaction[],
     filename: string,
     monthLabel: string,
-    formatCurrency: (amount: number) => string,
-    toDisplay: (amount: number) => number,
+    formatAmount: (amount: number) => string, // montant déjà dans la devise affichée
+    toDisplay: (amount: number, originalAmount?: number, originalCurrency?: string) => number,
     currency: string
 ) => {
     const doc = new jsPDF();
@@ -50,20 +50,23 @@ export const exportTransactionsToPDF = (
     doc.setTextColor(100);
     doc.text(monthLabel, 14, 28);
 
-    const totalIncome = transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
-    const totalExpenses = transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+    const total = (type: Transaction["type"]) => transactions
+        .filter(t => t.type === type)
+        .reduce((s, t) => s + toDisplay(t.amount, t.originalAmount, t.originalCurrency), 0);
+    const totalIncome = total("income");
+    const totalExpenses = total("expense");
 
     doc.setFontSize(10);
-    doc.text(`Revenus : ${formatCurrency(totalIncome)}`, 14, 36);
-    doc.text(`Dépenses : ${formatCurrency(totalExpenses)}`, 14, 42);
-    doc.text(`Solde : ${formatCurrency(totalIncome - totalExpenses)}`, 14, 48);
+    doc.text(`Revenus : ${formatAmount(totalIncome)}`, 14, 36);
+    doc.text(`Dépenses : ${formatAmount(totalExpenses)}`, 14, 42);
+    doc.text(`Solde : ${formatAmount(totalIncome - totalExpenses)}`, 14, 48);
 
     const rows = transactions.map(t => [
         format(t.date, "dd/MM/yyyy"),
         t.type === "income" ? "Revenu" : "Dépense",
         t.category,
         t.label,
-        toDisplay(t.amount).toFixed(2),
+        toDisplay(t.amount, t.originalAmount, t.originalCurrency).toFixed(2),
         currency
     ]);
 

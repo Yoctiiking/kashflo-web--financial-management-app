@@ -27,7 +27,7 @@ export default function SavingsPage() {
   const { language } = useLanguage();
   const dateLocale = getDateFnsLocale(language);
 
-  const { formatCurrency, displayAmount, ready, toBase, currency } = useCurrency();
+  const { formatAmount, displayAmount, toDisplay, ready, toBase, currency } = useCurrency();
 
   const loadData = useCallback(async () => {
     if (!user) return;
@@ -116,9 +116,11 @@ export default function SavingsPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {goals.map(goal => {
-            const percentage = Math.min((goal.currentAmount / goal.targetAmount) * 100, 100);
-            const isComplete = goal.currentAmount >= goal.targetAmount;
-            const remaining = goal.targetAmount - goal.currentAmount;
+            const currentValue = toDisplay(goal.currentAmount, goal.originalCurrentAmount, goal.originalCurrentCurrency);
+            const targetValue = toDisplay(goal.targetAmount, goal.originalTargetAmount, goal.originalTargetCurrency);
+            const percentage = Math.min((currentValue / targetValue) * 100, 100);
+            const isComplete = currentValue >= targetValue;
+            const remaining = targetValue - currentValue;
 
             return (
               <div key={goal.id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6">
@@ -163,7 +165,7 @@ export default function SavingsPage() {
                 <p className={`text-xs mb-3 ${isComplete ? "text-emerald-600 dark:text-emerald-400" : "text-gray-500"}`}>
                   {isComplete
                     ? <><PartyPopper className="w-3.5 h-3.5 inline -mt-0.5 mr-1" strokeWidth={2} />{t("complete")}</>
-                    : <><CurrencyValue amount={remaining} ready={ready} formatCurrency={formatCurrency} /> {t("remainingPercent", { percent: Math.round(percentage) })}</>
+                    : <><CurrencyValue amount={remaining} ready={ready} formatCurrency={formatAmount} /> {t("remainingPercent", { percent: Math.round(percentage) })}</>
                   }
                 </p>
 
